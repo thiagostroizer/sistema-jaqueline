@@ -5,6 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sistema Jurídico Inteligente</title>
 <script src="https://unpkg.com/docx@7.1.0/build/index.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs" type="module-shim"></script>
+<script>
+  // Carrega PDF.js de forma compatível com scripts não-module
+  window._pdfjsReady = new Promise(resolve => {
+    const s = document.createElement('script');
+    s.type = 'module';
+    s.textContent = `
+      import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs';
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs';
+      window.pdfjsLib = pdfjsLib;
+      document.dispatchEvent(new Event('pdfjsloaded'));
+    `;
+    document.head.appendChild(s);
+    document.addEventListener('pdfjsloaded', resolve, { once: true });
+  });
+</script>
 <style>
 :root {
   --az: #0a1628; --az2: #0d1f3c; --az3: #132d52; --az4: #1e3f6f;
@@ -1785,7 +1801,7 @@ function handlePdfDrop(event) {
   if (file) handlePdfFile(file);
 }
 
-function handlePdfFile(file) {
+async function handlePdfFile(file) {
   if (!file || file.type !== 'application/pdf') {
     toast('Selecione um arquivo PDF válido', true);
     return;
@@ -1798,29 +1814,61 @@ function handlePdfFile(file) {
   const statusEl = document.getElementById('pdf-status');
   const statusText = document.getElementById('pdf-status-text');
   statusEl.style.display = 'flex';
-  statusText.textContent = 'Lendo PDF...';
+  statusText.textContent = 'Extraindo texto do PDF...';
 
-  const reader = new FileReader();
-  reader.onload = async function(e) {
-    const base64 = e.target.result.split(',')[1];
-    statusText.textContent = 'Enviando para a IA e analisando o processo...';
-    try {
-      await preencherFormComPdf(base64, key);
-      statusEl.style.display = 'none';
-      toast('Campos preenchidos com sucesso a partir do PDF!');
-    } catch (err) {
-      statusEl.style.display = 'none';
-      toast('Erro ao analisar PDF: ' + err.message, true);
+  try {
+    // Aguarda PDF.js estar pronto
+    await window._pdfjsReady;
+    const lib = window.pdfjsLib;
+    if (!lib) throw new Error('PDF.js não carregou. Recarregue a página e tente novamente.');
+
+    // Lê o arquivo como ArrayBuffer
+    const arrayBuffer = await file.arrayBuffer();
+    const pdfDoc = await lib.getDocument({ data: arrayBuffer }).promise;
+
+    let textoCompleto = '';
+    for (let i = 1; i <= pdfDoc.numPages; i++) {
+      const page = await pdfDoc.getPage(i);
+      const content = await page.getTextContent();
+      const pageText = content.items.map(item => item.str).join(' ');
+      textoCompleto += pageText + '\n';
     }
-  };
-  reader.onerror = function() {
+
+    textoCompleto = textoCompleto.trim();
+    if (!textoCompleto) throw new Error('Nenhum texto encontrado no PDF. O arquivo pode ser uma imagem digitalizada.');
+
+    statusText.textContent = 'Analisando com IA...';
+    await preencherFormComPdf(textoCompleto, key);
     statusEl.style.display = 'none';
-    toast('Erro ao ler o arquivo PDF', true);
-  };
-  reader.readAsDataURL(file);
+    toast('Campos preenchidos com sucesso a partir do PDF!');
+  } catch (err) {
+    statusEl.style.display = 'none';
+    toast('Erro ao analisar PDF: ' + err.message, true);
+  }
 }
 
-async function preencherFormComPdf(base64Pdf, apiKey) {
+async function preencherFormComPdf(textoPdf, apiKey) {
+  // Limita o texto a ~12000 caracteres para evitar excesso de tokens
+  const textoTruncado = textoPdf.length > 12000 ? textoPdf.slice(0, 12000) + '\n[... texto truncado ...]' : textoPdf;
+
+  const prompt = `Analise o texto jurídico abaixo e extraia as informações solicitadas. Responda SOMENTE com um JSON válido, sem texto adicional, sem markdown, sem explicações. Use exatamente estas chaves:
+
+{
+  "tipo_peca": "tipo da peça jurídica (ex: Cumprimento de Sentença, Execução de Título Extrajudicial, Impugnação à Impugnação, Manifestação Simples, Pedido de Desbloqueio SISBAJUD, Embargos à Execução, Recurso de Apelação, Agravo de Instrumento — escolha o mais adequado ou descreva brevemente)",
+  "nome_cliente": "nome completo da parte requerente/autora/exequente (o cliente do advogado)",
+  "numero_processo": "número do processo no formato CNJ se disponível",
+  "vara_juiz": "nome da vara e/ou juiz(a) responsável",
+  "tese_central": "principal tese jurídica ou argumento do documento",
+  "fatos_relevantes": "resumo dos fatos mais importantes descritos no documento, incluindo valores, datas e histórico relevante",
+  "objetivo_estrategico": "objetivo principal da peça (ex: Maximizar honorários advocatícios, Desbloqueio de valores via SISBAJUD, Forçar pagamento com multa do art. 523 CPC, Suspender execução, Outro)",
+  "risco_principal": "principal risco ou ponto controverso identificado no documento"
+}
+
+Se alguma informação não estiver disponível no documento, use uma string vazia "".
+
+TEXTO DO DOCUMENTO:
+${textoTruncado}`;
+
   const resp = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -1834,33 +1882,7 @@ async function preencherFormComPdf(base64Pdf, apiKey) {
       max_tokens: 1500,
       messages: [{
         role: 'user',
-        content: [
-          {
-            type: 'document',
-            source: {
-              type: 'base64',
-              media_type: 'application/pdf',
-              data: base64Pdf
-            }
-          },
-          {
-            type: 'text',
-            text: `Analise este documento jurídico e extraia as seguintes informações. Responda SOMENTE com um JSON válido, sem texto adicional, sem markdown, sem explicações. Use exatamente estas chaves:
-
-{
-  "tipo_peca": "tipo da peça jurídica (ex: Cumprimento de Sentença, Execução de Título Extrajudicial, Impugnação à Impugnação, Manifestação Simples, Pedido de Desbloqueio SISBAJUD, Embargos à Execução, Recurso de Apelação, Agravo de Instrumento — escolha o mais adequado ou descreva brevemente)",
-  "nome_cliente": "nome completo da parte requerente/autora/exequente (o cliente do advogado)",
-  "numero_processo": "número do processo no formato CNJ se disponível",
-  "vara_juiz": "nome da vara e/ou juiz(a) responsável",
-  "tese_central": "principal tese jurídica ou argumento do documento",
-  "fatos_relevantes": "resumo dos fatos mais importantes descritos no documento, incluindo valores, datas e histórico relevante",
-  "objetivo_estrategico": "objetivo principal da peça (ex: Maximizar honorários advocatícios, Desbloqueio de valores via SISBAJUD, Forçar pagamento com multa do art. 523 CPC, Suspender execução, Outro)",
-  "risco_principal": "principal risco ou ponto controverso identificado no documento"
-}
-
-Se alguma informação não estiver disponível no documento, use uma string vazia "".`
-          }
-        ]
+        content: prompt
       }]
     })
   });
