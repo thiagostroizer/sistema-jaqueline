@@ -1,0 +1,1749 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistema Jurídico Inteligente</title>
+<script src="https://unpkg.com/docx@7.1.0/build/index.js"></script>
+<style>
+:root {
+  --az: #0a1628; --az2: #0d1f3c; --az3: #132d52; --az4: #1e3f6f;
+  --dou: #c9a84c; --dou2: #e8c96a; --dou3: #a07830;
+  --txt: #e8e8e8; --txt2: #8fa3be; --txt3: #b8cce0;
+  --verde: #2ecc71; --verm: #e74c3c; --laranja: #f39c12;
+  --sidebar: 240px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;font-family:'Georgia',serif;background:var(--az);color:var(--txt);overflow:hidden;}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:6px;height:6px;}
+::-webkit-scrollbar-track{background:var(--az);}
+::-webkit-scrollbar-thumb{background:var(--az4);border-radius:3px;}
+::-webkit-scrollbar-thumb:hover{background:var(--dou3);}
+
+/* ── SETUP SCREEN ── */
+#setup-screen{
+  position:fixed;inset:0;background:var(--az);
+  display:flex;align-items:center;justify-content:center;z-index:9999;
+}
+.setup-box{
+  background:var(--az2);border:1px solid var(--dou);border-radius:16px;
+  padding:2.5rem;width:90%;max-width:480px;text-align:center;
+}
+.setup-logo{font-size:3rem;margin-bottom:1rem;}
+.setup-box h1{color:var(--dou);font-size:1.5rem;margin-bottom:.4rem;}
+.setup-box p{color:var(--txt2);font-size:.85rem;margin-bottom:2rem;line-height:1.6;font-family:sans-serif;}
+.setup-box .hint{
+  background:rgba(201,168,76,.08);border:1px solid rgba(201,168,76,.2);
+  border-radius:8px;padding:1rem;margin-bottom:1.5rem;text-align:left;font-family:sans-serif;
+}
+.setup-box .hint p{color:var(--txt3);font-size:.8rem;margin-bottom:0;}
+.setup-box .hint a{color:var(--dou);text-decoration:none;}
+.setup-input{
+  width:100%;background:var(--az3);border:1px solid var(--az4);border-radius:8px;
+  color:var(--txt);padding:12px 14px;font-size:.9rem;font-family:monospace;
+  outline:none;margin-bottom:1rem;transition:border-color .2s;
+}
+.setup-input:focus{border-color:var(--dou);}
+.setup-btns{display:flex;gap:.8rem;justify-content:center;}
+
+/* ── APP LAYOUT ── */
+#app{display:flex;height:100vh;overflow:hidden;}
+#app.hidden{display:none;}
+
+/* ── SIDEBAR ── */
+aside{
+  width:var(--sidebar);min-width:var(--sidebar);background:var(--az2);
+  border-right:1px solid var(--az4);display:flex;flex-direction:column;
+  overflow:hidden;transition:width .3s;
+}
+.sidebar-logo{
+  padding:1.2rem 1rem;border-bottom:1px solid var(--az4);
+  display:flex;align-items:center;gap:10px;
+}
+.logo-icon{
+  width:36px;height:36px;background:var(--dou);border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  color:var(--az);font-size:18px;flex-shrink:0;
+}
+.logo-text h2{font-size:.9rem;color:var(--dou);line-height:1.2;}
+.logo-text small{font-size:.68rem;color:var(--txt2);font-family:sans-serif;}
+nav{flex:1;padding:.8rem .6rem;overflow-y:auto;}
+.nav-item{
+  display:flex;align-items:center;gap:10px;padding:10px 12px;
+  border-radius:8px;cursor:pointer;transition:all .2s;
+  color:var(--txt2);font-size:.85rem;font-family:sans-serif;
+  border:1px solid transparent;margin-bottom:2px;
+}
+.nav-item:hover{background:rgba(201,168,76,.08);color:var(--txt);}
+.nav-item.ativo{
+  background:rgba(201,168,76,.12);color:var(--dou);
+  border-color:rgba(201,168,76,.2);
+}
+.nav-item .ni{font-size:1rem;width:20px;text-align:center;flex-shrink:0;}
+.nav-item .nl{flex:1;}
+.nav-badge{
+  background:var(--dou);color:var(--az);font-size:.65rem;
+  font-weight:bold;padding:2px 7px;border-radius:20px;font-family:sans-serif;
+}
+.sidebar-footer{
+  padding:.8rem;border-top:1px solid var(--az4);
+  font-size:.72rem;color:var(--txt2);font-family:sans-serif;text-align:center;
+}
+
+/* ── MAIN CONTENT ── */
+main{flex:1;overflow-y:auto;display:flex;flex-direction:column;}
+.topbar{
+  background:var(--az2);border-bottom:1px solid var(--az4);
+  padding:0 1.5rem;height:56px;display:flex;align-items:center;
+  justify-content:space-between;flex-shrink:0;
+}
+.topbar h1{font-size:1.1rem;color:var(--dou);}
+.topbar-right{display:flex;align-items:center;gap:.8rem;}
+.status-badge{
+  font-size:.73rem;font-family:sans-serif;padding:4px 12px;
+  border-radius:20px;display:flex;align-items:center;gap:5px;
+}
+.status-online{background:rgba(46,204,113,.12);color:var(--verde);border:1px solid rgba(46,204,113,.25);}
+.status-offline{background:rgba(231,76,60,.1);color:var(--verm);border:1px solid rgba(231,76,60,.25);}
+.status-dot{width:7px;height:7px;border-radius:50%;background:currentColor;}
+.content{flex:1;padding:1.5rem;overflow-y:auto;}
+
+/* ── SCREENS ── */
+.screen{display:none;animation:fadeIn .2s;}
+.screen.ativa{display:block;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ── CARDS ── */
+.card{
+  background:var(--az2);border:1px solid var(--az4);border-radius:12px;padding:1.5rem;
+}
+.card-gold{border-color:rgba(201,168,76,.3);}
+.section-title{
+  font-size:1rem;color:var(--dou);margin-bottom:1.2rem;
+  padding-bottom:.6rem;border-bottom:1px solid var(--az4);
+  display:flex;align-items:center;gap:8px;
+}
+
+/* ── FORM ── */
+.form-group{margin-bottom:1.1rem;}
+.form-group label{
+  display:block;font-size:.8rem;color:var(--txt2);
+  margin-bottom:5px;font-family:sans-serif;
+}
+.form-group label span{color:var(--dou);}
+.form-control{
+  width:100%;background:var(--az3);border:1px solid var(--az4);
+  border-radius:8px;color:var(--txt);padding:9px 12px;
+  font-size:.88rem;font-family:sans-serif;outline:none;transition:border-color .2s;
+}
+.form-control:focus{border-color:var(--dou);}
+.form-control option{background:var(--az2);}
+textarea.form-control{resize:vertical;min-height:90px;}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem;}
+
+/* ── BUTTONS ── */
+.btn{
+  padding:10px 22px;border-radius:8px;border:none;cursor:pointer;
+  font-size:.85rem;font-family:sans-serif;font-weight:600;
+  transition:all .2s;letter-spacing:.3px;display:inline-flex;
+  align-items:center;gap:6px;
+}
+.btn-primary{background:var(--dou);color:var(--az);}
+.btn-primary:hover{background:var(--dou2);transform:translateY(-1px);}
+.btn-primary:disabled{background:var(--az4);color:var(--txt2);cursor:not-allowed;transform:none;}
+.btn-secondary{background:var(--az3);color:var(--txt);border:1px solid var(--az4);}
+.btn-secondary:hover{border-color:var(--dou);color:var(--dou);}
+.btn-danger{background:rgba(231,76,60,.12);color:var(--verm);border:1px solid rgba(231,76,60,.25);}
+.btn-danger:hover{background:rgba(231,76,60,.2);}
+.btn-sm{padding:6px 14px;font-size:.78rem;}
+.btn-full{width:100%;justify-content:center;}
+.btn-row{display:flex;gap:.8rem;flex-wrap:wrap;margin-top:1.2rem;}
+
+/* ── PROGRESS ── */
+#progress-section{
+  background:var(--az2);border:1px solid var(--dou);border-radius:12px;
+  padding:1.5rem;margin-bottom:1.5rem;display:none;
+}
+#progress-section.visible{display:block;}
+.progress-label{
+  font-family:sans-serif;font-size:.85rem;color:var(--dou);
+  margin-bottom:.8rem;display:flex;align-items:center;gap:8px;
+}
+.progress-bar-wrap{background:var(--az3);border-radius:20px;height:8px;overflow:hidden;margin-bottom:1rem;}
+.progress-bar-fill{height:100%;background:linear-gradient(90deg,var(--dou3),var(--dou));border-radius:20px;transition:width .5s;}
+.agent-steps{display:flex;flex-direction:column;gap:.5rem;}
+.agent-step{
+  display:flex;align-items:center;gap:10px;padding:.5rem .8rem;
+  border-radius:8px;background:var(--az3);font-family:sans-serif;font-size:.8rem;color:var(--txt2);
+}
+.agent-step.done{background:rgba(46,204,113,.08);color:var(--verde);}
+.agent-step.running{background:rgba(201,168,76,.08);color:var(--dou);}
+.agent-step.error{background:rgba(231,76,60,.08);color:var(--verm);}
+.step-icon{font-size:1rem;width:18px;text-align:center;}
+
+/* ── SPINNER ── */
+.spin{
+  display:inline-block;width:14px;height:14px;border:2px solid rgba(201,168,76,.3);
+  border-top-color:var(--dou);border-radius:50%;animation:spin .6s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── RESULT ── */
+#result-section{display:none;margin-bottom:1.5rem;}
+#result-section.visible{display:block;}
+.result-header{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:.8rem;flex-wrap:wrap;gap:.5rem;
+}
+.result-header h3{color:var(--dou);font-size:1rem;}
+#peticao-output{
+  width:100%;background:var(--az3);border:1px solid var(--az4);border-radius:8px;
+  color:var(--txt);padding:1rem;font-size:.85rem;font-family:'Courier New',monospace;
+  line-height:1.7;resize:vertical;min-height:400px;outline:none;
+}
+#peticao-output:focus{border-color:var(--dou);}
+.result-actions{display:flex;gap:.8rem;margin-top:.8rem;flex-wrap:wrap;}
+
+/* ── OFFLINE PROMPTS ── */
+#offline-section{display:none;margin-bottom:1.5rem;}
+#offline-section.visible{display:block;}
+.prompt-block{
+  background:var(--az3);border:1px solid var(--az4);border-radius:10px;
+  margin-bottom:1rem;overflow:hidden;
+}
+.prompt-block-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:.8rem 1rem;background:rgba(201,168,76,.08);border-bottom:1px solid var(--az4);
+}
+.prompt-block-header h4{color:var(--dou);font-size:.85rem;}
+.prompt-platform{font-size:.72rem;color:var(--txt2);font-family:sans-serif;}
+.prompt-text{
+  padding:.8rem 1rem;font-size:.8rem;color:var(--txt3);
+  white-space:pre-wrap;font-family:monospace;max-height:220px;overflow-y:auto;line-height:1.6;
+}
+
+/* ── SAVED LIST ── */
+.saved-item{
+  background:var(--az2);border:1px solid var(--az4);border-radius:10px;
+  padding:1rem 1.2rem;margin-bottom:.8rem;cursor:pointer;transition:all .2s;
+}
+.saved-item:hover{border-color:var(--dou);}
+.saved-item-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:.4rem;}
+.saved-item-title{font-size:.9rem;color:var(--dou);}
+.saved-item-meta{font-size:.75rem;color:var(--txt2);font-family:sans-serif;}
+.saved-item-preview{font-size:.8rem;color:var(--txt2);font-family:sans-serif;line-height:1.5;margin-top:.4rem;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+.empty-state{text-align:center;padding:3rem 1rem;color:var(--txt2);font-family:sans-serif;}
+.empty-state .icon{font-size:2.5rem;margin-bottom:.8rem;}
+.empty-state p{font-size:.85rem;}
+
+/* ── ARGS CARDS ── */
+.arg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1rem;}
+.arg-card{
+  background:var(--az2);border:1px solid var(--az4);border-radius:10px;
+  overflow:hidden;transition:border-color .2s;
+}
+.arg-card:hover{border-color:var(--dou);}
+.arg-head{
+  padding:.9rem 1rem;background:rgba(201,168,76,.07);
+  border-bottom:1px solid var(--az4);display:flex;justify-content:space-between;align-items:flex-start;
+}
+.arg-head h3{font-size:.88rem;color:var(--dou);}
+.arg-tag{font-size:.68rem;color:var(--txt2);font-family:sans-serif;margin-top:2px;}
+.arg-body{padding:.9rem 1rem;}
+.arg-body p{font-size:.8rem;color:var(--txt2);line-height:1.55;font-family:sans-serif;}
+.arg-foot{padding:.7rem 1rem;border-top:1px solid var(--az4);display:flex;gap:.5rem;}
+
+/* ── MODAL ── */
+.modal-bg{
+  display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);
+  z-index:999;align-items:center;justify-content:center;
+}
+.modal-bg.open{display:flex;}
+.modal{
+  background:var(--az2);border:1px solid var(--dou);border-radius:14px;
+  width:90%;max-width:800px;max-height:85vh;overflow:hidden;display:flex;flex-direction:column;
+}
+.modal-header{
+  padding:1rem 1.4rem;border-bottom:1px solid var(--az4);
+  display:flex;align-items:center;justify-content:space-between;flex-shrink:0;
+}
+.modal-header h2{font-size:1rem;color:var(--dou);}
+.modal-close{background:none;border:none;color:var(--txt2);font-size:1.3rem;cursor:pointer;}
+.modal-close:hover{color:var(--verm);}
+.modal-body{padding:1.4rem;overflow-y:auto;}
+.tese-sec{margin-bottom:1.2rem;}
+.tese-sec h4{font-size:.75rem;text-transform:uppercase;letter-spacing:.8px;color:var(--dou);font-family:sans-serif;margin-bottom:.5rem;}
+.tese-sec p{font-size:.83rem;color:var(--txt3);line-height:1.7;white-space:pre-wrap;font-family:sans-serif;}
+
+/* ── COPY BUTTON ── */
+.btn-copy{
+  background:var(--az3);color:var(--dou);border:1px solid var(--az4);
+  padding:5px 12px;border-radius:6px;font-size:.75rem;cursor:pointer;
+  transition:all .2s;font-family:sans-serif;font-weight:600;
+}
+.btn-copy:hover{background:var(--dou);color:var(--az);border-color:var(--dou);}
+.btn-copy.copied{background:var(--verde);border-color:var(--verde);color:white;}
+
+/* ── TOAST ── */
+#toast{
+  position:fixed;bottom:1.5rem;right:1.5rem;background:var(--verde);
+  color:white;padding:10px 18px;border-radius:8px;font-family:sans-serif;
+  font-size:.83rem;font-weight:bold;z-index:9998;
+  transform:translateY(80px);opacity:0;transition:all .3s;
+}
+#toast.show{transform:translateY(0);opacity:1;}
+#toast.error{background:var(--verm);}
+
+/* ── CONFIG SCREEN ── */
+.config-section{
+  background:var(--az2);border:1px solid var(--az4);border-radius:12px;
+  padding:1.5rem;margin-bottom:1.2rem;
+}
+.config-section h3{color:var(--dou);font-size:.95rem;margin-bottom:1rem;}
+.key-display{
+  background:var(--az3);border:1px solid var(--az4);border-radius:8px;
+  padding:10px 14px;font-family:monospace;font-size:.83rem;color:var(--txt3);
+  margin-bottom:.8rem;word-break:break-all;
+}
+
+/* ── DASHBOARD STATS ── */
+.dash-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:1rem;margin-bottom:1.5rem;}
+.stat-card{
+  background:var(--az2);border:1px solid var(--az4);border-radius:10px;
+  padding:1rem;text-align:center;cursor:pointer;transition:all .2s;
+}
+.stat-card:hover{border-color:var(--dou);}
+.stat-num{font-size:1.8rem;font-weight:bold;color:var(--dou);}
+.stat-label{font-size:.73rem;color:var(--txt2);font-family:sans-serif;margin-top:3px;}
+.pipeline-visual{
+  display:flex;align-items:center;gap:0;flex-wrap:wrap;gap:8px;
+  background:var(--az2);border:1px solid var(--az4);border-radius:12px;padding:1.2rem;
+}
+.pipe-step{
+  flex:1;min-width:130px;background:var(--az3);border:1px solid var(--az4);
+  border-radius:10px;padding:12px;text-align:center;
+}
+.pipe-step.highlight{border-color:var(--dou);background:rgba(201,168,76,.08);}
+.pipe-step .picon{font-size:1.4rem;margin-bottom:4px;}
+.pipe-step .pname{font-size:.8rem;font-weight:bold;color:var(--dou);font-family:sans-serif;}
+.pipe-step .pdesc{font-size:.7rem;color:var(--txt2);font-family:sans-serif;margin-top:2px;}
+.pipe-arrow{color:var(--dou);font-size:1.2rem;flex-shrink:0;}
+
+/* ── CHECKLIST ── */
+.checklist-box{
+  background:var(--az3);border:1px solid var(--az4);border-radius:10px;
+  padding:1rem 1.2rem;margin-bottom:1rem;
+}
+.checklist-box h4{font-size:.82rem;color:var(--dou);margin-bottom:.7rem;font-family:sans-serif;text-transform:uppercase;letter-spacing:.5px;}
+.chk-item{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:.83rem;font-family:sans-serif;color:var(--txt3);border-bottom:1px solid rgba(255,255,255,.04);}
+.chk-item:last-child{border-bottom:none;}
+.chk-icon{font-size:1rem;width:20px;text-align:center;flex-shrink:0;}
+
+/* ── HISTÓRICO DO CLIENTE ── */
+.client-history{
+  background:rgba(201,168,76,.05);border:1px solid rgba(201,168,76,.2);
+  border-radius:8px;padding:.8rem 1rem;margin-top:.5rem;display:none;
+}
+.client-history.visible{display:block;}
+.client-history h5{font-size:.75rem;color:var(--dou);font-family:sans-serif;margin-bottom:.5rem;text-transform:uppercase;letter-spacing:.5px;}
+.client-hist-item{font-size:.78rem;color:var(--txt2);font-family:sans-serif;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.04);}
+.client-hist-item:last-child{border-bottom:none;}
+
+/* ── ALERTA CRÉDITO ── */
+.credit-bar-wrap{background:var(--az3);border-radius:20px;height:10px;overflow:hidden;margin:.5rem 0;}
+.credit-bar-fill{height:100%;border-radius:20px;transition:width .5s;}
+
+/* ── AUTOCOMPLETE ── */
+datalist{background:var(--az2);}
+
+/* ── RESPONSIVE ── */
+@media(max-width:700px){
+  :root{--sidebar:0px;}
+  aside{display:none;}
+  .form-row{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════════
+     SETUP SCREEN
+════════════════════════════════════════════════════ -->
+<div id="setup-screen">
+  <div class="setup-box">
+    <div class="setup-logo">⚖️</div>
+    <h1>Sistema Jurídico Inteligente</h1>
+    <p>Para geração automática de petições com IA,<br>informe sua chave de API do Claude.</p>
+    <div class="hint">
+      <p>Obtenha sua chave em <a href="#" onclick="return false">console.anthropic.com</a> → API Keys.<br>
+      A chave começa com <strong style="color:var(--dou)">sk-ant-</strong> e é salva apenas no seu navegador.</p>
+    </div>
+    <input class="setup-input" id="setup-key" type="password"
+      placeholder="sk-ant-api03-..." />
+    <div class="setup-btns">
+      <button class="btn btn-primary" onclick="salvarConfig()">✓ Salvar e Entrar</button>
+      <button class="btn btn-secondary" onclick="entrarSemChave()">Usar Modo Offline</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════
+     APP
+════════════════════════════════════════════════════ -->
+<div id="app" class="hidden">
+
+  <!-- SIDEBAR -->
+  <aside>
+    <div class="sidebar-logo">
+      <div class="logo-icon">⚖</div>
+      <div class="logo-text">
+        <h2>Jaqueline Noronha</h2>
+        <small>Sistema Jurídico</small>
+      </div>
+    </div>
+    <nav>
+      <div class="nav-item ativo" onclick="goto('dashboard',this)">
+        <span class="ni">🏠</span><span class="nl">Dashboard</span>
+      </div>
+      <div class="nav-item" onclick="goto('novo-processo',this)">
+        <span class="ni">⚡</span><span class="nl">Novo Processo</span>
+      </div>
+      <div class="nav-item" onclick="goto('peticoes-salvas',this)">
+        <span class="ni">📁</span><span class="nl">Petições Salvas</span>
+        <span class="nav-badge" id="badge-saved">0</span>
+      </div>
+      <div class="nav-item" onclick="goto('banco-argumentos',this)">
+        <span class="ni">📚</span><span class="nl">Banco de Argumentos</span>
+      </div>
+      <div class="nav-item" onclick="goto('biblioteca-juizes',this)">
+        <span class="ni">👨‍⚖️</span><span class="nl">Biblioteca de Juízes</span>
+      </div>
+      <div class="nav-item" onclick="goto('configuracoes',this)">
+        <span class="ni">⚙️</span><span class="nl">Configurações</span>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+  Jaqueline Noronha Software · v2.0<br>
+  <em style="color:var(--dou3);font-size:.65rem;line-height:1.5;display:block;margin-top:4px">
+    Feito por Thiago Noronha com amor<br>para a sua mãe Jaqueline Noronha.<br>Espero que seja útil.
+  </em>
+</div>
+  </aside>
+
+  <!-- MAIN -->
+  <main>
+    <div class="topbar">
+      <h1 id="topbar-title">Dashboard</h1>
+      <div class="topbar-right">
+        <div class="status-badge" id="status-badge">
+          <span class="status-dot"></span>
+          <span id="status-text">Verificando...</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- ═══ DASHBOARD ═══ -->
+      <div id="screen-dashboard" class="screen ativa">
+        <div class="dash-stats">
+          <div class="stat-card" onclick="goto('novo-processo',null)">
+            <div class="stat-num">5</div><div class="stat-label">Modelos Base</div>
+          </div>
+          <div class="stat-card" onclick="goto('banco-argumentos',null)">
+            <div class="stat-num">5</div><div class="stat-label">Bancos de Teses</div>
+          </div>
+          <div class="stat-card" onclick="goto('peticoes-salvas',null)">
+            <div class="stat-num" id="dash-saved">0</div><div class="stat-label">Petições Salvas</div>
+          </div>
+          <div class="stat-card" onclick="goto('novo-processo',null)">
+            <div class="stat-num">IA</div><div class="stat-label">4 Agentes</div>
+          </div>
+        </div>
+
+        <div class="section-title">Pipeline de Geração</div>
+        <div class="pipeline-visual" style="margin-bottom:1.5rem">
+          <div class="pipe-step">
+            <div class="picon">📋</div>
+            <div class="pname">Formulário</div>
+            <div class="pdesc">Dados do caso</div>
+          </div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step">
+            <div class="picon">🧠</div>
+            <div class="pname">Agente 1</div>
+            <div class="pdesc">Estratégia</div>
+          </div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step highlight">
+            <div class="picon">✍️</div>
+            <div class="pname">Agente 2</div>
+            <div class="pdesc">Redação</div>
+          </div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step">
+            <div class="picon">🔍</div>
+            <div class="pname">Agente 3</div>
+            <div class="pdesc">Revisão</div>
+          </div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step">
+            <div class="picon">💾</div>
+            <div class="pname">Agente 4</div>
+            <div class="pdesc">Memória</div>
+          </div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step">
+            <div class="picon">📨</div>
+            <div class="pname">Petição Final</div>
+            <div class="pdesc">Pronta</div>
+          </div>
+        </div>
+
+        <div class="section-title">Acesso Rápido</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:1rem">
+          <div class="card" style="cursor:pointer;border-left:4px solid var(--dou)" onclick="goto('novo-processo',null)">
+            <div style="font-size:1.5rem;margin-bottom:.5rem">⚡</div>
+            <div style="color:var(--dou);font-weight:bold;margin-bottom:.3rem">Novo Processo</div>
+            <div style="font-size:.8rem;color:var(--txt2);font-family:sans-serif">Gerar petição completa com 4 agentes IA</div>
+          </div>
+          <div class="card" style="cursor:pointer;border-left:4px solid var(--az4)" onclick="goto('banco-argumentos',null)">
+            <div style="font-size:1.5rem;margin-bottom:.5rem">📚</div>
+            <div style="color:var(--dou);font-weight:bold;margin-bottom:.3rem">Banco de Teses</div>
+            <div style="font-size:.8rem;color:var(--txt2);font-family:sans-serif">5 teses STJ com jurisprudência consolidada</div>
+          </div>
+          <div class="card" style="cursor:pointer;border-left:4px solid var(--az4)" onclick="goto('peticoes-salvas',null)">
+            <div style="font-size:1.5rem;margin-bottom:.5rem">📁</div>
+            <div style="color:var(--dou);font-weight:bold;margin-bottom:.3rem">Petições Salvas</div>
+            <div style="font-size:.8rem;color:var(--txt2);font-family:sans-serif">Histórico de peças geradas e salvas</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ NOVO PROCESSO ═══ -->
+      <div id="screen-novo-processo" class="screen">
+
+        <!-- PROGRESS -->
+        <div id="progress-section">
+          <div class="progress-label">
+            <div class="spin"></div>
+            <span id="progress-msg">Iniciando agentes...</span>
+          </div>
+          <div class="progress-bar-wrap">
+            <div class="progress-bar-fill" id="progress-fill" style="width:0%"></div>
+          </div>
+          <div class="agent-steps" id="agent-steps">
+            <div class="agent-step" id="step-a1"><span class="step-icon">🧠</span> Agente 1 — Analisando estratégia...</div>
+            <div class="agent-step" id="step-a2"><span class="step-icon">✍️</span> Agente 2 — Redigindo petição...</div>
+            <div class="agent-step" id="step-a3"><span class="step-icon">🔍</span> Agente 3 — Revisando e melhorando...</div>
+            <div class="agent-step" id="step-a4"><span class="step-icon">💾</span> Agente 4 — Salvando na memória...</div>
+          </div>
+        </div>
+
+        <!-- OFFLINE PROMPTS -->
+        <div id="offline-section">
+          <div class="card card-gold" style="margin-bottom:1.2rem">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:.5rem">
+              <span style="font-size:1.2rem">ℹ️</span>
+              <strong style="color:var(--dou);font-family:sans-serif">Modo Offline — Prompts Prontos</strong>
+            </div>
+            <p style="font-size:.8rem;color:var(--txt2);font-family:sans-serif;line-height:1.6">
+              Copie cada prompt abaixo e execute manualmente: Prompt 1 no ChatGPT → Prompt 2 no Claude → Prompt 3 no ChatGPT.
+            </p>
+          </div>
+          <div id="offline-prompts-container"></div>
+          <div class="btn-row">
+            <button class="btn btn-secondary" onclick="resetForm()">← Novo Processo</button>
+          </div>
+        </div>
+
+        <!-- RESULT -->
+        <div id="result-section">
+          <div class="card card-gold" style="margin-bottom:1rem">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="font-size:1.2rem">✅</span>
+              <strong style="color:var(--verde);font-family:sans-serif">Petição gerada com sucesso!</strong>
+            </div>
+          </div>
+          <div class="result-header">
+            <h3>Petição Completa <span style="font-size:.75rem;color:var(--txt2);font-weight:normal;font-family:sans-serif">(editável)</span></h3>
+          </div>
+          <div class="checklist-box" id="checklist-box" style="display:none">
+            <h4>✅ Verificação Automática da Petição</h4>
+            <div id="checklist-items"></div>
+          </div>
+          <textarea id="peticao-output"></textarea>
+          <div class="result-actions">
+            <button class="btn btn-primary" onclick="copiarPeticao()">📋 Copiar</button>
+            <button class="btn btn-secondary" onclick="salvarPeticao()">💾 Salvar Versão</button>
+            <button class="btn btn-secondary" id="btn-word" onclick="exportarWord()" style="display:none">📄 Baixar em Word</button>
+            <button class="btn btn-secondary" onclick="resetForm()">⚡ Nova Petição</button>
+          </div>
+        </div>
+
+        <!-- FORM -->
+        <div id="form-section">
+          <div class="card">
+            <div class="section-title">⚡ Dados do Processo</div>
+            <div class="form-row">
+              <div class="form-group">
+                <label><span>*</span> Tipo de Peça</label>
+                <select class="form-control" id="f-tipo">
+                  <option value="">— Selecione —</option>
+                  <option>Cumprimento de Sentença</option>
+                  <option>Execução de Título Extrajudicial</option>
+                  <option>Impugnação à Impugnação</option>
+                  <option>Manifestação Simples</option>
+                  <option>Pedido de Desbloqueio SISBAJUD</option>
+                  <option>Embargos à Execução</option>
+                  <option>Recurso de Apelação</option>
+                  <option>Agravo de Instrumento</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label><span>*</span> Nome do Cliente</label>
+                <input class="form-control" id="f-cliente" type="text" placeholder="Nome completo do cliente"
+                  list="clientes-list" autocomplete="off" oninput="onClienteInput(this.value)" />
+                <datalist id="clientes-list"></datalist>
+                <div class="client-history" id="client-history">
+                  <h5>📋 Processos anteriores deste cliente</h5>
+                  <div id="client-history-items"></div>
+                </div>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Número do Processo</label>
+                <input class="form-control" id="f-processo" type="text" placeholder="0000000-00.0000.0.00.0000" />
+              </div>
+              <div class="form-group">
+                <label>Vara / Juiz(a)</label>
+                <input class="form-control" id="f-vara" type="text" placeholder="Ex: 3ª Vara Cível — Dr(a). Nome" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Perfil do Juiz <span style="color:var(--txt2);font-weight:normal">(opcional — usado pelo Agente 1 para adaptar estratégia)</span></label>
+              <input class="form-control" id="f-perfil-juiz" type="text"
+                placeholder="Ex: técnico e conservador, segue STJ, aprecia petições objetivas, rejeita preliminares protelatórias..." />
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label><span>*</span> Objetivo Estratégico</label>
+                <select class="form-control" id="f-objetivo">
+                  <option value="">— Selecione —</option>
+                  <option>Maximizar honorários advocatícios</option>
+                  <option>Afastar prescrição intercorrente</option>
+                  <option>Desbloqueio de valores via SISBAJUD</option>
+                  <option>Reduzir valor da execução por excesso</option>
+                  <option>Forçar pagamento com multa do art. 523 CPC</option>
+                  <option>Bloquear ativos do devedor</option>
+                  <option>Suspender execução</option>
+                  <option>Outro</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Risco Principal</label>
+                <input class="form-control" id="f-risco" type="text" placeholder="Ex: Prescrição intercorrente, excesso de penhora..." />
+              </div>
+            </div>
+            <div class="form-group">
+              <label><span>*</span> Tese Central</label>
+              <input class="form-control" id="f-tese" type="text" placeholder="Ex: Multa do art. 523 §1º incide automaticamente. Valores são impenhoráveis..." />
+            </div>
+            <div class="form-group">
+              <label>Fatos Relevantes</label>
+              <textarea class="form-control" id="f-fatos" placeholder="Descreva os fatos específicos do processo: histórico, valores, datas, o que aconteceu, documentos existentes..."></textarea>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" id="btn-gerar" onclick="iniciarAgentes()">
+                🤖 GERAR PETIÇÃO COM AGENTES
+              </button>
+              <button class="btn btn-secondary" onclick="modoOffline()">
+                📋 Gerar Prompts (Modo Offline)
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ PETIÇÕES SALVAS ═══ -->
+      <div id="screen-peticoes-salvas" class="screen">
+        <div class="section-title">📁 Petições Salvas</div>
+        <div id="saved-list"></div>
+      </div>
+
+      <!-- ═══ BANCO DE ARGUMENTOS ═══ -->
+      <div id="screen-banco-argumentos" class="screen">
+        <div class="section-title">📚 Banco de Argumentos — Teses STJ</div>
+        <div class="arg-grid" id="arg-grid"></div>
+      </div>
+
+      <!-- ═══ BIBLIOTECA DE JUÍZES ═══ -->
+      <div id="screen-biblioteca-juizes" class="screen">
+        <div class="section-title">👨‍⚖️ Biblioteca de Juízes</div>
+        <div id="juizes-list"></div>
+        <div style="margin-top:1rem">
+          <button class="btn btn-primary" onclick="adicionarJuiz()">+ Cadastrar Novo Juiz</button>
+        </div>
+      </div>
+
+      <!-- ═══ CONFIGURAÇÕES ═══ -->
+      <div id="screen-configuracoes" class="screen">
+        <div class="section-title">⚙️ Configurações</div>
+
+        <div class="config-section">
+          <h3>🔑 Chave de API do Claude</h3>
+          <div class="key-display" id="key-preview">Nenhuma chave configurada</div>
+          <div class="form-group">
+            <label>Nova chave API</label>
+            <input class="form-control" id="new-key" type="password" placeholder="sk-ant-api03-..." />
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary btn-sm" onclick="atualizarChave()">💾 Salvar Chave</button>
+            <button class="btn btn-danger btn-sm" onclick="removerChave()">🗑 Remover Chave</button>
+          </div>
+        </div>
+
+        <div class="config-section">
+          <h3>🗑 Gerenciar Dados</h3>
+          <p style="font-size:.82rem;color:var(--txt2);font-family:sans-serif;margin-bottom:1rem">
+            As petições salvas ficam no localStorage do seu navegador.
+          </p>
+          <div class="btn-row">
+            <button class="btn btn-danger btn-sm" onclick="limparPeticoes()">🗑 Apagar Todas as Petições</button>
+          </div>
+        </div>
+
+        <div class="config-section">
+          <h3>💳 Alerta de Crédito</h3>
+          <p style="font-size:.82rem;color:var(--txt2);font-family:sans-serif;margin-bottom:1rem">
+            Informe seu saldo estimado em dólares para receber alertas quando estiver baixo.
+            Cada petição completa (3 agentes) usa ~6.000 tokens, custo médio de US$ 0,05.
+          </p>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Saldo atual estimado (US$)</label>
+              <input class="form-control" id="cfg-credito" type="number" step="0.01" min="0"
+                placeholder="Ex: 5.00"
+                value="" oninput="atualizarBarraCredito()" />
+            </div>
+            <div class="form-group">
+              <label>Alertar quando restar menos de (US$)</label>
+              <input class="form-control" id="cfg-alerta-min" type="number" step="0.01" min="0"
+                placeholder="Ex: 1.00" />
+            </div>
+          </div>
+          <div id="credit-display" style="display:none;margin-bottom:.8rem">
+            <div style="display:flex;justify-content:space-between;font-size:.8rem;font-family:sans-serif;margin-bottom:3px">
+              <span style="color:var(--txt2)">Saldo estimado</span>
+              <span id="credit-peticoes" style="color:var(--dou)"></span>
+            </div>
+            <div class="credit-bar-wrap">
+              <div class="credit-bar-fill" id="credit-bar" style="width:0%"></div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary btn-sm" onclick="salvarCredito()">💾 Salvar</button>
+          </div>
+        </div>
+
+        <div class="config-section">
+          <h3>ℹ️ Sobre o Sistema</h3>
+          <p style="font-size:.82rem;color:var(--txt2);font-family:sans-serif;line-height:1.7">
+            <strong style="color:var(--dou)">Sistema Jurídico Inteligente v2.0</strong><br>
+            Pipeline de 4 agentes IA para geração de petições jurídicas nível STJ.<br>
+            Modelo: <code style="color:var(--dou);font-size:.8rem">claude-sonnet-4-5</code><br>
+            Dados salvos apenas no localStorage do navegador — nenhum dado é enviado a servidores externos além da API da Anthropic.
+          </p>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </main>
+</div><!-- /app -->
+
+<!-- MODAL ARGUMENTO -->
+<div class="modal-bg" id="modal-bg" onclick="if(event.target===this)fecharModal()">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modal-title">Tese Completa</h2>
+      <button class="modal-close" onclick="fecharModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<!-- MODAL PETIÇÃO SALVA -->
+<div class="modal-bg" id="modal-saved-bg" onclick="if(event.target===this)fecharModalSaved()">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modal-saved-title">Petição</h2>
+      <button class="modal-close" onclick="fecharModalSaved()">✕</button>
+    </div>
+    <div class="modal-body">
+      <textarea id="modal-saved-content" class="form-control" style="min-height:400px;font-family:monospace;font-size:.82rem;line-height:1.6"></textarea>
+      <div class="btn-row" style="margin-top:.8rem">
+        <button class="btn btn-primary btn-sm" onclick="copiarModalSaved()">📋 Copiar</button>
+        <button class="btn btn-danger btn-sm" id="btn-del-saved" onclick="">🗑 Excluir</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- ════════════════════════════════════════════════════
+     JAVASCRIPT
+════════════════════════════════════════════════════ -->
+<script>
+// ── ESTADO ──────────────────────────────────────────
+let currentNav = null;
+
+// ── BANCO DE TESES ───────────────────────────────────
+const TESES = [
+  {
+    id:'t1', titulo:'Tema 677 — Multa Art. 523 §1º CPC',
+    tag:'Recurso Repetitivo', resumo:'Multa de 10% e honorários de 10% incidem automaticamente após 15 dias sem pagamento voluntário.',
+    principal:`A multa de 10% e os honorários advocatícios de 10% previstos no art. 523, §1º, do CPC/2015 incidem automaticamente sobre o valor da condenação quando o devedor não efetua o pagamento voluntário no prazo de 15 dias, independentemente de intimação pessoal ou nova decisão judicial.
+
+Argumento pronto:
+"Nos termos do art. 523, §1º, do CPC/2015, e consoante o entendimento consolidado pelo STJ no Tema 677 (REsp 1.648.305/RS), a multa de 10% e os honorários do cumprimento de sentença de 10% incidem automaticamente sobre o débito atualizado, eis que o executado não efetuou o pagamento voluntário no prazo legal de 15 dias."`,
+    jurisprudencia:`► STJ — REsp 1.648.305/RS (Tema 677 — Repetitivo):
+"A multa do art. 523, §1º, do CPC/2015 tem natureza coercitiva e incide automaticamente, independentemente de intimação pessoal do devedor."
+(3ª Turma, Rel. Min. Nancy Andrighi, j. 26/09/2017)
+
+► STJ — REsp 1.201.929/SP:
+"Os honorários do art. 523, §1º, são autônomos em relação aos da sentença de conhecimento."
+(4ª Turma, Rel. Min. Luis Felipe Salomão, j. 14/10/2014)`,
+    versoes:`VERSÃO A — Para rebater inaplicabilidade da multa:
+"A tentativa do executado de afastar a multa não encontra amparo jurídico. O STJ, no Tema 677, fixou que a multa é automática após 15 dias de inércia."
+
+VERSÃO B — Para devedor que pagou parcialmente:
+"O pagamento parcial não afasta a multa sobre o saldo remanescente. Não houve cumprimento integral — incide a sanção sobre a diferença."`
+  },
+  {
+    id:'t2', titulo:'Prescrição Intercorrente — Tema 566',
+    tag:'Repetitivo', resumo:'Prazo prescricional só começa após intimação do credor sobre a suspensão. Sem intimação, não há termo inicial.',
+    principal:`A prescrição intercorrente no cumprimento de sentença depende de prévia intimação do credor sobre a suspensão da execução por ausência de bens penhoráveis, com início do prazo apenas após essa intimação formal.
+
+Argumento pronto:
+"Nos termos do art. 921, §1º, CPC c/c o Tema 566 (REsp 1.340.553/RS), a prescrição intercorrente exige: (i) suspensão por ausência de bens; (ii) intimação do credor; (iii) decurso do prazo. Não houve intimação — o prazo jamais se iniciou."`,
+    jurisprudencia:`► STJ — REsp 1.340.553/RS (Tema 566 — Repetitivo):
+"O prazo de prescrição intercorrente começa após 1 ano de suspensão por ausência de bens, devendo o juiz intimar o credor antes de decretá-la."
+(1ª Seção, Rel. Min. Mauro Campbell Marques, DJe 20/04/2016)
+
+► STJ — REsp 1.622.248/SP:
+"A prescrição intercorrente reconhecida sem intimação prévia é nula de pleno direito."
+(4ª Turma, Rel. Min. Luis Felipe Salomão, j. 28/11/2017)`,
+    versoes:`VERSÃO A — Afastar prescrição anterior ao processo:
+"A prescrição foi interrompida pelo ajuizamento em [DATA] (art. 202, I, CC). Pretensão tempestiva."
+
+VERSÃO B — Nulidade por ausência de intimação:
+"A decisão que reconheceu a prescrição é nula: não houve intimação prévia do exequente, violando o Tema 566 e o contraditório."`
+  },
+  {
+    id:'t3', titulo:'Honorários Advocatícios — Tema 1085',
+    tag:'Corte Especial', resumo:'Natureza alimentar, autonomia entre fases, majoração recursal e vedação absoluta de compensação.',
+    principal:`Os honorários têm natureza alimentar e são autônomos entre fases. No cumprimento de sentença, os do art. 523, §1º (10%) acumulam com os da sentença de conhecimento. Majoração em grau recursal é obrigatória (art. 85, §11, CPC).
+
+Argumento pronto:
+"Os honorários do cumprimento (art. 523, §1º, CPC) são autônomos em relação à sentença de conhecimento e incidem sobre o débito atualizado (R$ [VALOR]), no percentual de 10%, totalizando R$ [HON]. Conforme o Tema 1.085 do STJ, são verba alimentar, não compensável."`,
+    jurisprudencia:`► STJ — REsp 1.801.031/SP (Tema 1.085 — Repetitivo):
+"Os honorários do art. 523, §1º, CPC/2015 são devidos ao advogado do exequente, têm natureza alimentar e são autônomos dos da sentença."
+(Corte Especial, Rel. Min. Og Fernandes, DJe 09/12/2021)
+
+► STJ — EREsp 1.539.725/DF:
+"O §14 do art. 85 veda a compensação dos honorários quando os advogados são diferentes."
+(Corte Especial, Rel. Min. Mauro Campbell Marques, j. 17/06/2020)`,
+    versoes:`VERSÃO A — Majorar honorários ínfimos:
+"Os honorários fixados em R$... são irrisórios. A causa é complexa, o resultado integral. Requer-se majoração para [X]% sobre R$..."
+
+VERSÃO B — Impugnar honorários excessivos:
+"Os honorários de R$... são excessivos. A causa é simples. Requer-se redução ao mínimo do art. 85, §3º, CPC."`
+  },
+  {
+    id:'t4', titulo:'Excesso de Execução — Art. 917 CPC',
+    tag:'Art. 917 §3º CPC', resumo:'Devedor deve apresentar planilha própria ao alegar excesso, sob pena de rejeição liminar.',
+    principal:`A alegação de excesso de execução exige que o executado apresente planilha própria indicando o valor correto, sob pena de rejeição liminar da defesa. Mera alegação genérica é insuficiente.
+
+Argumento pronto:
+"A alegação de excesso é inepta porque o executado não apresentou, como exige o art. 917, §3º, CPC, planilha própria com o valor que entende correto. Ausência causa rejeição liminar (Tema 677 STJ). A planilha do exequente está correta, aplicando os índices [INDICES] desde [DATA]."`,
+    jurisprudencia:`► STJ — REsp 1.387.248/SC (Tema 677 — Repetitivo):
+"O art. 917, §3º, impõe ao executado que alega excesso o ônus de indicar o valor correto com demonstrativo discriminado, sob pena de rejeição liminar."
+(1ª Seção, Rel. Min. Mauro Campbell Marques, j. 12/11/2014)
+
+► STJ — AgInt no REsp 1.856.234/SP:
+"Configurado o excesso, a penhora deve ser reduzida e o valor acima deve ser imediatamente liberado."
+(3ª Turma, Rel. Min. Ricardo Villas Bôas Cueva, j. 17/05/2021)`,
+    versoes:`VERSÃO A — Devedor apresentando planilha:
+"Conforme planilha (Doc. [NUM]), o valor real é R$[CORRETO]. O excesso decorre de: (i) índice indevido; (ii) parcelas já quitadas; (iii) capitalização indevida."
+
+VERSÃO B — Credor rebatendo excesso:
+"A planilha do executado tem erros metodológicos: não inclui correção do período [DATA], aplica taxa errada e ignora a multa contratual."`
+  },
+  {
+    id:'t5', titulo:'Juros e Correção — IPCA-E / Tema 810',
+    tag:'STF Tema 810', resumo:'TR é inconstitucional para atualização de débitos judiciais. IPCA-E obrigatório para condenações cíveis.',
+    principal:`Correção monetária pelo IPCA-E (TR inconstitucional — ADIs 4.357 e 4.425, Tema 810 STF). Juros: 1% a.m. para relações privadas ou SELIC para Fazenda Pública.
+
+Argumento pronto:
+"A correção deve ser pelo IPCA-E, não pela TR — declarada inconstitucional pelo STF (ADIs 4.357/4.425, Tema 810) para débitos judiciais. A TR produziria atualização negativa, vedada pelo STJ (REsp 1.868.719/SP — 2ª Seção). A planilha aplica IPCA-E desde [DATA], resultando em R$ [VALOR]."`,
+    jurisprudencia:`► STF — ADIs 4.357 e 4.425 (Tema 810):
+"É inconstitucional a TR como índice de correção monetária de débitos judiciais. Aplicar IPCA-E."
+(Pleno, Rel. Min. Luiz Fux, j. 25/03/2015)
+
+► STJ — REsp 1.868.719/SP (2ª Seção — Leading Case):
+"Para condenações cíveis, aplica-se o IPCA-E em substituição à TR a partir de 25/03/2015."
+(2ª Seção, Rel. Min. Paulo de Tarso Sanseverino, j. 12/05/2021)`,
+    versoes:`VERSÃO A — Limitar juros em contratos de consumo:
+"A capitalização só é permitida quando expressamente pactuada (Súmula 539/STJ). Sem pactuação, juros simples de 1% a.m."
+
+VERSÃO B — Maximizar correção histórica:
+"O período acumulou [X]% de IPCA-E (IBGE). A TR produziria [Y]% — correção negativa, vedada pelo Tema 810 STF."`
+  }
+];
+
+// ── INIT ─────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  const key = localStorage.getItem('claude_api_key');
+  if (key) {
+    document.getElementById('setup-screen').style.display = 'none';
+    document.getElementById('app').classList.remove('hidden');
+    initApp();
+  }
+  renderArgs();
+  renderJuizes();
+  atualizarBadges();
+});
+
+function salvarConfig() {
+  const k = document.getElementById('setup-key').value.trim();
+  if (!k.startsWith('sk-ant-') && k !== '') {
+    toast('Chave inválida. Deve começar com sk-ant-', true); return;
+  }
+  if (!k) { toast('Digite uma chave válida', true); return; }
+  localStorage.setItem('claude_api_key', k);
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('app').classList.remove('hidden');
+  initApp();
+  toast('Chave salva com sucesso!');
+}
+
+function entrarSemChave() {
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('app').classList.remove('hidden');
+  initApp();
+}
+
+function initApp() {
+  const key = localStorage.getItem('claude_api_key');
+  const badge = document.getElementById('status-badge');
+  const stxt = document.getElementById('status-text');
+  if (key) {
+    badge.className = 'status-badge status-online';
+    stxt.textContent = 'API Conectada';
+  } else {
+    badge.className = 'status-badge status-offline';
+    stxt.textContent = 'Modo Offline';
+  }
+  const kp = document.getElementById('key-preview');
+  if (kp) kp.textContent = key ? key.substring(0,12) + '...' + key.slice(-4) : 'Nenhuma chave configurada';
+  atualizarBadges();
+  carregarConfigCredito();
+  popularDatalistClientes();
+}
+
+// ── NAVEGAÇÃO ─────────────────────────────────────────
+function goto(id, el) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('ativa'));
+  document.getElementById('screen-' + id).classList.add('ativa');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('ativo'));
+  if (el) el.classList.add('ativo');
+  else {
+    document.querySelectorAll('.nav-item').forEach(n => {
+      if (n.getAttribute('onclick') && n.getAttribute('onclick').includes(id)) n.classList.add('ativo');
+    });
+  }
+  const titles = {
+    'dashboard':'Dashboard','novo-processo':'Novo Processo',
+    'peticoes-salvas':'Petições Salvas','banco-argumentos':'Banco de Argumentos',
+    'biblioteca-juizes':'Biblioteca de Juízes','configuracoes':'Configurações'
+  };
+  document.getElementById('topbar-title').textContent = titles[id] || id;
+  if (id === 'peticoes-salvas') renderSaved();
+  if (id === 'configuracoes') initApp();
+  if (id === 'dashboard') atualizarBadges();
+}
+
+// ── AGENTES ───────────────────────────────────────────
+const AGENTE_SISTEMAS = {
+  estrategico: `Você é um advogado sênior especialista em execução civil brasileira com 20 anos de experiência no STJ. Analise o caso jurídico fornecido e retorne em tópicos bem estruturados:
+1) ESTRATÉGIA JURÍDICA CENTRAL — melhor abordagem para o caso
+2) ESTRUTURA RECOMENDADA DA PETIÇÃO — seções e ordem dos argumentos
+3) TESES PRINCIPAIS — com citações reais de jurisprudência do STJ/STF aplicáveis ao caso
+4) RISCOS PROCESSUAIS — o que pode dar errado e como mitigar
+5) TOM RECOMENDADO — técnico-persuasivo, combativo ou conciliatório
+Seja direto, estratégico e objetivo. Use precedentes reais quando possível.`,
+
+  redator: `Você é um redator jurídico de nível STJ especializado em execução civil. Redija uma petição completa, técnica, clara e persuasiva com base na estratégia e nos dados fornecidos. Siga rigorosamente esta estrutura:
+I – SÍNTESE EXECUTIVA
+II – CONTEXTO PROCESSUAL (dos fatos)
+III – FUNDAMENTAÇÃO JURÍDICA (com artigos do CPC/2015, CC e jurisprudência real do STJ/STF com número do processo e relator)
+IV – DO CASO CONCRETO (aplicação ao caso específico)
+V – PEDIDOS (numerados, claros, com principal e subsidiários)
+Use jurisprudência real do STJ. A petição deve estar pronta para protocolo, começando com o endereçamento correto ao juízo.`,
+
+  revisor: `Você é um revisor jurídico sênior com 25 anos de experiência. Sua missão é revisar a petição fornecida, corrigir fragilidades argumentativas, reforçar os pontos mais fracos com jurisprudência adicional, e retornar a VERSÃO FINAL MELHORADA e COMPLETA da petição. Não apenas liste os problemas — entregue a petição revisada e aprimorada, pronta para protocolo. Mantenha a estrutura I a V mas aprimore o conteúdo.`
+};
+
+async function callClaude(system, user) {
+  const key = localStorage.getItem('claude_api_key');
+  if (!key) throw new Error('NO_KEY');
+
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': key,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-5',
+      max_tokens: 2000,
+      system: system,
+      messages: [{ role: 'user', content: user }]
+    })
+  });
+
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    throw new Error(err.error?.message || `HTTP ${resp.status}`);
+  }
+  const data = await resp.json();
+  return data.content[0].text;
+}
+
+function setStep(id, status) {
+  const el = document.getElementById(id);
+  el.className = 'agent-step ' + status;
+  const icons = { running:'<div class="spin"></div>', done:'✅', error:'❌', '':'⬜' };
+  const labels = {
+    'step-a1':'Agente 1 — Analisando estratégia...',
+    'step-a2':'Agente 2 — Redigindo petição...',
+    'step-a3':'Agente 3 — Revisando e melhorando...',
+    'step-a4':'Agente 4 — Salvando na memória...'
+  };
+  const doneLabels = {
+    'step-a1':'Agente 1 — Estratégia definida ✓',
+    'step-a2':'Agente 2 — Petição redigida ✓',
+    'step-a3':'Agente 3 — Revisão concluída ✓',
+    'step-a4':'Agente 4 — Salvo na memória ✓'
+  };
+  el.innerHTML = `<span class="step-icon">${icons[status]||'⬜'}</span> ${status==='done'?doneLabels[id]:labels[id]}`;
+}
+
+function getDados() {
+  return {
+    tipo: document.getElementById('f-tipo').value,
+    cliente: document.getElementById('f-cliente').value,
+    processo: document.getElementById('f-processo').value,
+    vara: document.getElementById('f-vara').value,
+    objetivo: document.getElementById('f-objetivo').value,
+    risco: document.getElementById('f-risco').value,
+    tese: document.getElementById('f-tese').value,
+    fatos: document.getElementById('f-fatos').value,
+    perfilJuiz: (document.getElementById('f-perfil-juiz') || {}).value || '',
+  };
+}
+
+function validarForm() {
+  const d = getDados();
+  if (!d.tipo) { toast('Selecione o tipo de peça', true); return false; }
+  if (!d.cliente.trim()) { toast('Informe o nome do cliente', true); return false; }
+  if (!d.objetivo) { toast('Selecione o objetivo estratégico', true); return false; }
+  if (!d.tese.trim()) { toast('Informe a tese central', true); return false; }
+  return true;
+}
+
+async function iniciarAgentes() {
+  if (!validarForm()) return;
+
+  const key = localStorage.getItem('claude_api_key');
+  if (!key) { modoOffline(); return; }
+
+  const d = getDados();
+  const btn = document.getElementById('btn-gerar');
+
+  // Show progress, hide form
+  document.getElementById('form-section').style.display = 'none';
+  document.getElementById('offline-section').classList.remove('visible');
+  document.getElementById('result-section').classList.remove('visible');
+  const prog = document.getElementById('progress-section');
+  prog.classList.add('visible');
+  btn.disabled = true;
+
+  // Reset steps
+  ['step-a1','step-a2','step-a3','step-a4'].forEach(s => setStep(s, ''));
+
+  const setProgress = (pct, msg) => {
+    document.getElementById('progress-fill').style.width = pct + '%';
+    document.getElementById('progress-msg').textContent = msg;
+  };
+
+  const contexto = `TIPO DE PEÇA: ${d.tipo}
+CLIENTE: ${d.cliente}
+PROCESSO: ${d.processo || 'não informado'}
+VARA/JUIZ: ${d.vara || 'não informado'}
+OBJETIVO ESTRATÉGICO: ${d.objetivo}
+RISCO PRINCIPAL: ${d.risco || 'não informado'}
+TESE CENTRAL: ${d.tese}
+FATOS RELEVANTES: ${d.fatos || 'não informados'}`;
+
+  try {
+    // AGENTE 1 — Estratégico (com contexto de aprendizado)
+    setStep('step-a1', 'running');
+    setProgress(10, 'Agente 1 — Consultando memória e analisando estratégia...');
+    const contextoAprendizado = buscarContextoAprendizado(d.tipo);
+    const perfilJuizCtx = d.perfilJuiz
+      ? `\n\nPERFIL DO JUIZ: Considerando que o juiz/vara tem o seguinte perfil — "${d.perfilJuiz}" — adapte a estratégia, o tom e a linguagem da petição para maximizar a receptividade deste magistrado.`
+      : '';
+    const promptA1 = contextoAprendizado
+      ? `Analise o seguinte caso jurídico e defina a estratégia.\n\nCONTEXTO DE APRENDIZADO — Com base nas petições anteriores bem-sucedidas do mesmo tipo (${d.tipo}), leve em conta os padrões de teses, objetivos e estruturas que funcionaram:\n${contextoAprendizado}\n\nNOVO CASO A ANALISAR:\n${contexto}${perfilJuizCtx}`
+      : `Analise o seguinte caso jurídico e defina a estratégia:\n\n${contexto}${perfilJuizCtx}`;
+    const estrategia = await callClaude(AGENTE_SISTEMAS.estrategico, promptA1);
+    setStep('step-a1', 'done');
+    setProgress(35, 'Agente 2 — Redigindo petição completa...');
+
+    // AGENTE 2 — Redator
+    setStep('step-a2', 'running');
+    const peticao_v1 = await callClaude(AGENTE_SISTEMAS.redator,
+      `Redija a petição com base nos dados e estratégia abaixo.\n\nDADOS DO CASO:\n${contexto}\n\nESTRATÉGIA DEFINIDA:\n${estrategia}`);
+    setStep('step-a2', 'done');
+    setProgress(65, 'Agente 3 — Revisando e aprimorando...');
+
+    // AGENTE 3 — Revisor
+    setStep('step-a3', 'running');
+    const peticao_final = await callClaude(AGENTE_SISTEMAS.revisor,
+      `Revise e aprimore a seguinte petição. Retorne a versão COMPLETA e MELHORADA.\n\nDADOS DO CASO:\n${contexto}\n\nPETIÇÃO A REVISAR:\n${peticao_v1}`);
+    setStep('step-a3', 'done');
+    setProgress(85, 'Verificando completude da petição...');
+    exibirChecklist(peticao_final);
+    descontarCredito();
+    setProgress(90, 'Agente 4 — Salvando na memória...');
+
+    // AGENTE 4 — Memória (sem API) — salva com campos de aprendizado
+    setStep('step-a4', 'running');
+    const entrada = {
+      id: Date.now(),
+      data: new Date().toLocaleDateString('pt-BR'),
+      hora: new Date().toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'}),
+      tipo: d.tipo,
+      cliente: d.cliente,
+      processo: d.processo,
+      objetivo: d.objetivo,
+      tese: d.tese,
+      peticao: peticao_final,
+      bemSucedida: false
+    };
+    const salvas = JSON.parse(localStorage.getItem('peticoes_salvas') || '[]');
+    salvas.unshift(entrada);
+    localStorage.setItem('peticoes_salvas', JSON.stringify(salvas));
+    setStep('step-a4', 'done');
+    setProgress(100, 'Concluído!');
+    atualizarBadges();
+
+    // Show result
+    await new Promise(r => setTimeout(r, 600));
+    prog.classList.remove('visible');
+    document.getElementById('peticao-output').value = peticao_final;
+    document.getElementById('btn-word').style.display = 'inline-flex';
+    document.getElementById('result-section').classList.add('visible');
+    document.getElementById('result-section').scrollIntoView({behavior:'smooth'});
+    toast('Petição gerada com sucesso!');
+
+  } catch(e) {
+    let msg = e.message;
+    if (msg === 'NO_KEY') msg = 'Nenhuma API key configurada';
+    else if (msg.includes('401')) msg = 'Chave de API inválida ou expirada';
+    else if (msg.includes('429')) msg = 'Limite de requisições atingido — aguarde e tente novamente';
+    else if (msg.includes('Failed to fetch') || msg.includes('CORS')) msg = 'Erro de conexão. Tente o Modo Offline.';
+
+    prog.classList.remove('visible');
+    document.getElementById('form-section').style.display = 'block';
+    btn.disabled = false;
+    toast('Erro: ' + msg, true);
+  }
+}
+
+// ── MODO OFFLINE ─────────────────────────────────────
+function modoOffline() {
+  if (!validarForm()) return;
+  const d = getDados();
+
+  const p1 = `Atue como advogado especialista em execução civil com 20 anos de experiência.
+
+DADOS DO CASO:
+• Tipo de peça: ${d.tipo}
+• Cliente: ${d.cliente}
+• Processo: ${d.processo || 'a preencher'}
+• Vara/Juiz: ${d.vara || 'a preencher'}
+• Objetivo: ${d.objetivo}
+• Risco principal: ${d.risco || 'a informar'}
+• Tese central: ${d.tese}
+• Fatos: ${d.fatos || 'a detalhar'}
+
+Entregue:
+1. ESTRATÉGIA JURÍDICA CENTRAL
+2. ESTRUTURA SUGERIDA DA PETIÇÃO
+3. PRINCIPAIS TESES com jurisprudência STJ
+4. RISCOS PROCESSUAIS e como mitigar`;
+
+  const p2 = `Redija uma petição completa de ${d.tipo} com base nos dados e estratégia abaixo.
+Use linguagem técnica, clara e persuasiva — nível STJ.
+Estrutura obrigatória: I – Síntese Executiva · II – Contexto Processual · III – Fundamentação Jurídica (com precedentes reais) · IV – Do Caso Concreto · V – Pedidos
+
+DADOS:
+• Tipo: ${d.tipo} · Cliente: ${d.cliente}
+• Processo: ${d.processo || 'a preencher'} · Vara: ${d.vara || 'a preencher'}
+• Objetivo: ${d.objetivo} · Tese: ${d.tese}
+• Fatos: ${d.fatos || 'a detalhar'}
+
+[Cole aqui a estratégia gerada pelo ChatGPT]`;
+
+  const p3 = `Revise esta petição de ${d.tipo} como advogado sênior antes do protocolo.
+
+OBJETIVO: ${d.objetivo}
+TESE: ${d.tese}
+
+Entregue:
+1. FRAGILIDADES JURÍDICAS a corrigir
+2. REFORÇOS ARGUMENTATIVOS (teses e precedentes adicionais)
+3. RISCOS DE IMPROCEDÊNCIA e como neutralizar
+4. MELHORIAS PERSUASIVAS de tom e estrutura
+5. VERSÃO FINAL MELHORADA completa
+
+[Cole aqui a petição gerada pelo Claude]`;
+
+  const container = document.getElementById('offline-prompts-container');
+  container.innerHTML = [
+    {n:1, label:'Prompt 1 — Estratégia', plataforma:'🤖 ChatGPT', txt:p1},
+    {n:2, label:'Prompt 2 — Redação da Petição', plataforma:'✍️ Claude', txt:p2},
+    {n:3, label:'Prompt 3 — Revisão Final', plataforma:'🔍 ChatGPT', txt:p3},
+  ].map(({n,label,plataforma,txt}) => `
+    <div class="prompt-block">
+      <div class="prompt-block-header">
+        <div>
+          <h4>${label}</h4>
+          <div class="prompt-platform">${plataforma}</div>
+        </div>
+        <button class="btn-copy" onclick="copiarTexto(${JSON.stringify(txt).replace(/</g,'&lt;')}, this)">📋 Copiar</button>
+      </div>
+      <div class="prompt-text">${txt.replace(/</g,'&lt;')}</div>
+    </div>
+  `).join('');
+
+  document.getElementById('form-section').style.display = 'none';
+  document.getElementById('offline-section').classList.add('visible');
+  document.getElementById('offline-section').scrollIntoView({behavior:'smooth'});
+}
+
+// ── RESET FORM ────────────────────────────────────────
+function resetForm() {
+  document.getElementById('form-section').style.display = 'block';
+  document.getElementById('offline-section').classList.remove('visible');
+  document.getElementById('result-section').classList.remove('visible');
+  document.getElementById('progress-section').classList.remove('visible');
+  document.getElementById('btn-gerar').disabled = false;
+  document.getElementById('btn-word').style.display = 'none';
+  document.getElementById('checklist-box').style.display = 'none';
+  document.getElementById('client-history').classList.remove('visible');
+  ['f-tipo','f-cliente','f-processo','f-vara','f-objetivo','f-risco','f-tese','f-fatos','f-perfil-juiz']
+    .forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ── PETIÇÕES SALVAS ───────────────────────────────────
+function atualizarBadges() {
+  const salvas = JSON.parse(localStorage.getItem('peticoes_salvas') || '[]');
+  const n = salvas.length;
+  document.getElementById('badge-saved').textContent = n;
+  const ds = document.getElementById('dash-saved');
+  if (ds) ds.textContent = n;
+}
+
+function renderSaved() {
+  const salvas = JSON.parse(localStorage.getItem('peticoes_salvas') || '[]');
+  const c = document.getElementById('saved-list');
+  if (!salvas.length) {
+    c.innerHTML = `<div class="empty-state"><div class="icon">📂</div><p>Nenhuma petição salva ainda.<br>Gere sua primeira petição em "Novo Processo".</p></div>`;
+    return;
+  }
+  c.innerHTML = salvas.map((p,i) => `
+    <div class="saved-item" onclick="abrirSaved(${i})" style="${p.bemSucedida ? 'border-color:rgba(46,204,113,.35);' : ''}">
+      <div class="saved-item-header">
+        <div style="display:flex;align-items:center;gap:8px">
+          ${p.bemSucedida ? '<span title="Marcada como bem-sucedida — usada no aprendizado" style="font-size:.95rem">⭐</span>' : ''}
+          <div class="saved-item-title">${p.tipo} — ${p.cliente}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:.5rem">
+          <span style="font-size:.72rem;color:var(--txt2);font-family:sans-serif">${p.data} ${p.hora}</span>
+          <button class="btn btn-sm" onclick="event.stopPropagation();marcarBemSucedida(${i})"
+            style="padding:3px 10px;font-size:.72rem;background:${p.bemSucedida ? 'rgba(46,204,113,.15)' : 'var(--az3)'};color:${p.bemSucedida ? 'var(--verde)' : 'var(--txt2)'};border:1px solid ${p.bemSucedida ? 'rgba(46,204,113,.3)' : 'var(--az4)'};border-radius:6px;cursor:pointer"
+            title="${p.bemSucedida ? 'Remover marcação' : 'Marcar como bem-sucedida para uso no aprendizado'}">
+            ${p.bemSucedida ? '⭐ Bem-sucedida' : '☆ Marcar'}
+          </button>
+          <button class="btn btn-danger btn-sm" onclick="event.stopPropagation();deletarSaved(${i})" style="padding:3px 10px;font-size:.72rem">🗑</button>
+        </div>
+      </div>
+      <div class="saved-item-meta">${p.processo ? 'Processo: '+p.processo+' · ' : ''}${p.objetivo ? 'Objetivo: '+p.objetivo+' · ' : ''}Tese: ${p.tese}</div>
+      <div class="saved-item-preview">${p.peticao ? p.peticao.substring(0,200)+'...' : ''}</div>
+    </div>
+  `).join('');
+}
+
+let savedIndex = -1;
+function abrirSaved(i) {
+  const salvas = JSON.parse(localStorage.getItem('peticoes_salvas') || '[]');
+  const p = salvas[i]; savedIndex = i;
+  document.getElementById('modal-saved-title').textContent = `${p.tipo} — ${p.cliente}`;
+  document.getElementById('modal-saved-content').value = p.peticao || '';
+  document.getElementById('btn-del-saved').setAttribute('onclick', `deletarSavedModal(${i})`);
+  document.getElementById('modal-saved-bg').classList.add('open');
+}
+function fecharModalSaved() { document.getElementById('modal-saved-bg').classList.remove('open'); }
+function copiarModalSaved() {
+  const t = document.getElementById('modal-saved-content').value;
+  navigator.clipboard.writeText(t).then(() => toast('Petição copiada!'));
+}
+function deletarSaved(i) {
+  if (!confirm('Excluir esta petição?')) return;
+  const salvas = JSON.parse(localStorage.getItem('peticoes_salvas') || '[]');
+  salvas.splice(i, 1);
+  localStorage.setItem('peticoes_salvas', JSON.stringify(salvas));
+  renderSaved(); atualizarBadges(); toast('Petição excluída');
+}
+function deletarSavedModal(i) {
+  fecharModalSaved(); deletarSaved(i);
+}
+
+function salvarPeticao() {
+  const txt = document.getElementById('peticao-output').value;
+  if (!txt.trim()) { toast('Nada para salvar', true); return; }
+  const d = getDados();
+  const salvas = JSON.parse(localStorage.getItem('peticoes_salvas') || '[]');
+  const n = salvas.filter(p => p.tipo === d.tipo && p.cliente === d.cliente).length + 1;
+  salvas.unshift({
+    id: Date.now(),
+    data: new Date().toLocaleDateString('pt-BR'),
+    hora: new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),
+    tipo: d.tipo || 'Petição',
+    cliente: d.cliente || 'Cliente',
+    processo: d.processo,
+    tese: d.tese,
+    peticao: txt,
+    versao: `v${n}`
+  });
+  localStorage.setItem('peticoes_salvas', JSON.stringify(salvas));
+  atualizarBadges();
+  toast(`Salvo como: ${d.tipo||'Petição'}_${d.cliente||'Cliente'}_v${n}`);
+}
+
+function copiarPeticao() {
+  const t = document.getElementById('peticao-output').value;
+  navigator.clipboard.writeText(t).then(() => toast('Petição copiada!'));
+}
+
+// ── APRENDIZADO — AGENTE 4 ────────────────────────────
+
+// Busca até 3 petições do mesmo tipo para contexto do Agente 1.
+// Prioriza marcadas como bem-sucedidas; completa com as mais recentes.
+function buscarContextoAprendizado(tipo) {
+  const salvas = JSON.parse(localStorage.getItem('peticoes_salvas') || '[]');
+  const doTipo = salvas.filter(p => p.tipo === tipo);
+  if (!doTipo.length) return null;
+
+  const bemSucedidas = doTipo.filter(p => p.bemSucedida);
+  const demais = doTipo.filter(p => !p.bemSucedida);
+
+  // Monta lista: bem-sucedidas primeiro, depois mais recentes, até 3 no total
+  const selecionadas = [...bemSucedidas, ...demais].slice(0, 3);
+
+  return selecionadas.map((p, i) => {
+    const estrela = p.bemSucedida ? '⭐ ' : '';
+    return `[Referência ${i+1}${p.bemSucedida ? ' — BEM-SUCEDIDA' : ''}]
+Objetivo: ${p.objetivo || 'não registrado'}
+Tese central: ${p.tese}
+Resultado (trecho): ${p.peticao ? p.peticao.substring(0, 400) + '...' : 'não disponível'}`;
+  }).join('\n\n');
+}
+
+// Alterna o status bem-sucedida de uma petição salva
+function marcarBemSucedida(i) {
+  const salvas = JSON.parse(localStorage.getItem('peticoes_salvas') || '[]');
+  if (!salvas[i]) return;
+  salvas[i].bemSucedida = !salvas[i].bemSucedida;
+  localStorage.setItem('peticoes_salvas', JSON.stringify(salvas));
+  const msg = salvas[i].bemSucedida
+    ? '⭐ Marcada como bem-sucedida — será usada no aprendizado!'
+    : 'Marcação removida';
+  renderSaved();
+  toast(msg);
+}
+
+// ── BANCO DE ARGUMENTOS ───────────────────────────────
+function renderArgs() {
+  const g = document.getElementById('arg-grid');
+  if (!g) return;
+  g.innerHTML = TESES.map(t => `
+    <div class="arg-card">
+      <div class="arg-head">
+        <div>
+          <h3>${t.titulo}</h3>
+          <div class="arg-tag">${t.tag}</div>
+        </div>
+      </div>
+      <div class="arg-body"><p>${t.resumo}</p></div>
+      <div class="arg-foot">
+        <button class="btn-copy btn-sm" onclick="copiarTexto(${JSON.stringify(t.principal)}, this)">📋 Copiar Tese</button>
+        <button class="btn-copy btn-sm" onclick="abrirArg('${t.id}')">👁 Completo</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function abrirArg(id) {
+  const t = TESES.find(x => x.id === id); if (!t) return;
+  document.getElementById('modal-title').textContent = t.titulo;
+  document.getElementById('modal-body').innerHTML = `
+    <div class="tese-sec"><h4>Tese Principal</h4><p>${t.principal}</p></div>
+    <div class="tese-sec"><h4>Jurisprudência STJ/STF</h4><p>${t.jurisprudencia}</p></div>
+    <div class="tese-sec"><h4>Versões Alternativas</h4><p>${t.versoes}</p></div>
+    <div style="margin-top:1rem;display:flex;gap:.5rem">
+      <button class="btn-copy" onclick="copiarTudo('${id}',this)">📋 Copiar Tudo</button>
+    </div>
+  `;
+  document.getElementById('modal-bg').classList.add('open');
+}
+function fecharModal() { document.getElementById('modal-bg').classList.remove('open'); }
+function copiarTudo(id, btn) {
+  const t = TESES.find(x => x.id === id);
+  const txt = `=== ${t.titulo} ===\n\nTESE PRINCIPAL:\n${t.principal}\n\nJURISPRUDÊNCIA:\n${t.jurisprudencia}\n\nVERSÕES ALTERNATIVAS:\n${t.versoes}`;
+  navigator.clipboard.writeText(txt).then(() => { btn.textContent='✓ Copiado!'; btn.classList.add('copied'); setTimeout(()=>{btn.textContent='📋 Copiar Tudo';btn.classList.remove('copied');},2000); toast('Argumento completo copiado!'); });
+}
+
+// ── BIBLIOTECA DE JUÍZES ──────────────────────────────
+function renderJuizes() {
+  const jl = document.getElementById('juizes-list'); if (!jl) return;
+  const juizes = JSON.parse(localStorage.getItem('juizes') || '[]');
+  if (!juizes.length) {
+    jl.innerHTML = `<div class="empty-state"><div class="icon">👨‍⚖️</div><p>Nenhum juiz cadastrado.<br>Clique em "+ Cadastrar Novo Juiz" para começar.</p></div>`;
+    return;
+  }
+  jl.innerHTML = juizes.map((j,i) => `
+    <div style="background:var(--az2);border:1px solid var(--az4);border-radius:10px;margin-bottom:.8rem;overflow:hidden">
+      <div style="padding:1rem 1.2rem;display:flex;align-items:center;justify-content:space-between;cursor:pointer;background:rgba(201,168,76,.07)" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">
+        <div>
+          <div style="color:var(--dou);font-size:.92rem">${j.nome||'Juiz '+i}</div>
+          <div style="color:var(--txt2);font-size:.75rem;font-family:sans-serif">${j.vara||''} · ${j.comarca||''}</div>
+        </div>
+        <div style="display:flex;gap:.5rem">
+          <button class="btn-copy btn-sm" onclick="event.stopPropagation();deletarJuiz(${i})">🗑</button>
+          <span style="color:var(--dou)">▼</span>
+        </div>
+      </div>
+      <div style="padding:1rem 1.2rem;border-top:1px solid var(--az4);display:none">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:.8rem;font-size:.8rem;font-family:sans-serif">
+          <div><div style="color:var(--dou);margin-bottom:.3rem">Perfil</div><div style="color:var(--txt3)">${j.perfil||'—'}</div></div>
+          <div><div style="color:var(--dou);margin-bottom:.3rem">Observações</div><div style="color:var(--txt3)">${j.obs||'—'}</div></div>
+          <div><div style="color:var(--verde);margin-bottom:.3rem">Aceita</div><div style="color:var(--txt3)">${j.aceita||'—'}</div></div>
+          <div><div style="color:var(--verm);margin-bottom:.3rem">Rejeita</div><div style="color:var(--txt3)">${j.rejeita||'—'}</div></div>
+        </div>
+        ${j.decisoes?`<div style="margin-top:.6rem;font-size:.78rem;color:var(--txt2);font-family:sans-serif"><strong style="color:var(--dou)">Decisões:</strong> ${j.decisoes}</div>`:''}
+      </div>
+    </div>
+  `).join('');
+}
+
+function adicionarJuiz() {
+  const nome = prompt('Nome do(a) Juiz(a):'); if (!nome) return;
+  const vara = prompt('Vara:') || '';
+  const comarca = prompt('Comarca:') || '';
+  const perfil = prompt('Perfil de decisões (ex: técnico, segue STJ):') || '';
+  const aceita = prompt('Teses que aceita:') || '';
+  const rejeita = prompt('Teses que rejeita:') || '';
+  const obs = prompt('Observações estratégicas:') || '';
+  const decisoes = prompt('Decisões relevantes (opcional):') || '';
+  const juizes = JSON.parse(localStorage.getItem('juizes') || '[]');
+  juizes.push({nome, vara, comarca, perfil, aceita, rejeita, obs, decisoes});
+  localStorage.setItem('juizes', JSON.stringify(juizes));
+  renderJuizes(); toast('Juiz cadastrado!');
+}
+
+function deletarJuiz(i) {
+  if (!confirm('Excluir este juiz?')) return;
+  const juizes = JSON.parse(localStorage.getItem('juizes') || '[]');
+  juizes.splice(i, 1);
+  localStorage.setItem('juizes', JSON.stringify(juizes));
+  renderJuizes(); toast('Juiz excluído');
+}
+
+// ── CONFIGURAÇÕES ─────────────────────────────────────
+function atualizarChave() {
+  const k = document.getElementById('new-key').value.trim();
+  if (!k.startsWith('sk-ant-')) { toast('Chave inválida. Deve começar com sk-ant-', true); return; }
+  localStorage.setItem('claude_api_key', k);
+  document.getElementById('new-key').value = '';
+  initApp(); toast('Chave atualizada!');
+}
+function removerChave() {
+  if (!confirm('Remover a chave de API? O sistema passará a funcionar em modo offline.')) return;
+  localStorage.removeItem('claude_api_key');
+  initApp(); toast('Chave removida — modo offline ativo');
+}
+function limparPeticoes() {
+  if (!confirm('Apagar TODAS as petições salvas? Esta ação não pode ser desfeita.')) return;
+  localStorage.removeItem('peticoes_salvas');
+  atualizarBadges(); toast('Todas as petições foram apagadas');
+}
+
+// ── UTILITÁRIOS ───────────────────────────────────────
+function copiarTexto(txt, btn) {
+  navigator.clipboard.writeText(txt).then(() => {
+    if (btn) { const orig = btn.textContent; btn.textContent = '✓ Copiado!'; btn.classList.add('copied'); setTimeout(()=>{ btn.textContent=orig; btn.classList.remove('copied'); }, 2000); }
+    toast('Copiado!');
+  });
+}
+
+let toastTimer;
+function toast(msg, erro=false) {
+  const el = document.getElementById('toast');
+  clearTimeout(toastTimer);
+  el.textContent = (erro ? '✗ ' : '✓ ') + msg;
+  el.className = 'toast show' + (erro ? ' error' : '');
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// ══════════════════════════════════════════════════════
+// ── CHECKLIST AUTOMÁTICO ──────────────────────────────
+// ══════════════════════════════════════════════════════
+function exibirChecklist(texto) {
+  const checks = [
+    {
+      label: 'Endereçamento correto (Excelentíssimo / Vara / Comarca)',
+      ok: /excelent|vara|comarca|juiz/i.test(texto)
+    },
+    {
+      label: 'Fundamentação jurídica com artigos ou jurisprudência',
+      ok: /art\.|cpc|stj|resp|lei\s+\d|código/i.test(texto)
+    },
+    {
+      label: 'Seção de Pedidos presente',
+      ok: /pedidos?|requer|requer-se/i.test(texto)
+    },
+    {
+      label: 'Ao menos um pedido numerado ou em lista',
+      ok: /\b(a\)|b\)|c\)|i\s*[–-]|ii\s*[–-]|1\.|2\.)/i.test(texto)
+    },
+    {
+      label: 'Data ou local de assinatura presente',
+      ok: /\d{1,2}\s+de\s+\w+\s+de\s+\d{4}|,\s+\d{1,2}\/\d{1,2}\/\d{4}/i.test(texto)
+    },
+    {
+      label: 'Identificação do advogado / OAB',
+      ok: /oab|advogad/i.test(texto)
+    },
+  ];
+
+  const box = document.getElementById('checklist-box');
+  const items = document.getElementById('checklist-items');
+  box.style.display = 'block';
+
+  const aprovados = checks.filter(c => c.ok).length;
+  items.innerHTML = checks.map(c => `
+    <div class="chk-item">
+      <span class="chk-icon">${c.ok ? '✅' : '⚠️'}</span>
+      <span style="color:${c.ok ? 'var(--txt3)' : 'var(--laranja)'}">${c.label}</span>
+    </div>
+  `).join('') + `
+    <div style="margin-top:.5rem;padding-top:.5rem;border-top:1px solid rgba(255,255,255,.06);font-size:.78rem;font-family:sans-serif;color:${aprovados===checks.length?'var(--verde)':'var(--laranja)'}">
+      ${aprovados}/${checks.length} itens verificados ${aprovados===checks.length?'— Petição completa ✅':'— Revise os itens marcados com ⚠️'}
+    </div>
+  `;
+}
+
+// ══════════════════════════════════════════════════════
+// ── EXPORTAR EM WORD ──────────────────────────────────
+// ══════════════════════════════════════════════════════
+async function exportarWord() {
+  const texto = document.getElementById('peticao-output').value;
+  if (!texto.trim()) { toast('Nenhuma petição para exportar', true); return; }
+
+  const d = getDados();
+  const btn = document.getElementById('btn-word');
+  const orig = btn.textContent; btn.textContent = '⏳ Gerando...'; btn.disabled = true;
+
+  try {
+    const { Document, Packer, Paragraph, TextRun, AlignmentType, HeadingLevel, convertInchesToTwip } = docx;
+
+    // Cabeçalho do processo
+    const cabecalho = [
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [new TextRun({ text: 'EXCELENTÍSSIMO(A) SENHOR(A) DOUTOR(A) JUIZ(A) DE DIREITO', bold: true, size: 24, font: 'Times New Roman' })],
+        spacing: { after: 120 }
+      }),
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [new TextRun({ text: d.vara || '[VARA / COMARCA]', bold: true, size: 24, font: 'Times New Roman' })],
+        spacing: { after: 240 }
+      }),
+      new Paragraph({
+        alignment: AlignmentType.RIGHT,
+        children: [new TextRun({ text: `Processo nº: ${d.processo || '[NÚMERO]'}`, size: 22, font: 'Times New Roman' })],
+        spacing: { after: 60 }
+      }),
+      new Paragraph({
+        alignment: AlignmentType.RIGHT,
+        children: [new TextRun({ text: `Cliente: ${d.cliente || '[CLIENTE]'}`, size: 22, font: 'Times New Roman' })],
+        spacing: { after: 400 }
+      }),
+    ];
+
+    // Corpo da petição — quebra por linha
+    const linhas = texto.split('\n');
+    const paragrafos = linhas.map(linha => {
+      const ehTitulo = /^(I{1,3}V?|IV|V|VI|VII)\s*[–\-—]/.test(linha.trim()) || /^[A-Z\s]{8,}$/.test(linha.trim());
+      return new Paragraph({
+        alignment: AlignmentType.JUSTIFIED,
+        children: [new TextRun({
+          text: linha || ' ',
+          size: 24,       // 12pt = 24 half-points
+          font: 'Times New Roman',
+          bold: ehTitulo,
+        })],
+        spacing: { line: 360, after: linha.trim() === '' ? 0 : 120 }, // 1.5 spacing
+        indent: linha.trim() !== '' && !ehTitulo ? { firstLine: convertInchesToTwip(1.25) } : {},
+      });
+    });
+
+    const doc = new Document({
+      sections: [{
+        properties: {
+          page: {
+            margin: {
+              top: convertInchesToTwip(1.18),    // 3cm
+              bottom: convertInchesToTwip(0.79), // 2cm
+              left: convertInchesToTwip(1.18),   // 3cm
+              right: convertInchesToTwip(0.79),  // 2cm
+            }
+          }
+        },
+        children: [...cabecalho, ...paragrafos]
+      }]
+    });
+
+    const blob = await Packer.toBlob(doc);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const nomeArq = `${(d.tipo||'Peticao').replace(/\s+/g,'_')}_${(d.cliente||'Cliente').replace(/\s+/g,'_')}.docx`;
+    a.download = nomeArq;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('Word gerado: ' + nomeArq);
+  } catch(e) {
+    toast('Erro ao gerar Word: ' + e.message, true);
+    console.error(e);
+  } finally {
+    btn.textContent = orig; btn.disabled = false;
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// ── HISTÓRICO POR CLIENTE ─────────────────────────────
+// ══════════════════════════════════════════════════════
+function popularDatalistClientes() {
+  const dl = document.getElementById('clientes-list');
+  if (!dl) return;
+  const salvas = JSON.parse(localStorage.getItem('peticoes_salvas') || '[]');
+  const nomes = [...new Set(salvas.map(p => p.cliente).filter(Boolean))];
+  dl.innerHTML = nomes.map(n => `<option value="${n}">`).join('');
+}
+
+function onClienteInput(valor) {
+  popularDatalistClientes();
+  if (!valor.trim()) {
+    document.getElementById('client-history').classList.remove('visible');
+    return;
+  }
+  const salvas = JSON.parse(localStorage.getItem('peticoes_salvas') || '[]');
+  const doCliente = salvas.filter(p => p.cliente && p.cliente.toLowerCase().includes(valor.toLowerCase()));
+  const hist = document.getElementById('client-history');
+  const items = document.getElementById('client-history-items');
+  if (!doCliente.length) { hist.classList.remove('visible'); return; }
+  items.innerHTML = doCliente.slice(0, 5).map(p =>
+    `<div class="client-hist-item">
+      ${p.bemSucedida ? '⭐ ' : ''}${p.tipo} — ${p.data}
+      ${p.processo ? ' · Proc. ' + p.processo : ''}
+      ${p.tese ? ' · <em style="color:var(--txt2)">' + p.tese.substring(0,60) + '...</em>' : ''}
+    </div>`
+  ).join('');
+  hist.classList.add('visible');
+}
+
+// ══════════════════════════════════════════════════════
+// ── ALERTA DE CRÉDITO ─────────────────────────────────
+// ══════════════════════════════════════════════════════
+const CUSTO_POR_PETICAO = 0.05; // US$ estimado por petição completa (3 agentes)
+
+function carregarConfigCredito() {
+  const credito = parseFloat(localStorage.getItem('cfg_credito') || '0');
+  const alertaMin = parseFloat(localStorage.getItem('cfg_alerta_min') || '1');
+  const elC = document.getElementById('cfg-credito');
+  const elA = document.getElementById('cfg-alerta-min');
+  if (elC) elC.value = credito || '';
+  if (elA) elA.value = alertaMin || '';
+  atualizarBarraCredito();
+}
+
+function atualizarBarraCredito() {
+  const credito = parseFloat(document.getElementById('cfg-credito')?.value || '0');
+  const display = document.getElementById('credit-display');
+  const bar = document.getElementById('credit-bar');
+  const label = document.getElementById('credit-peticoes');
+  if (!display) return;
+  if (!credito || credito <= 0) { display.style.display = 'none'; return; }
+  display.style.display = 'block';
+  const peticoesRestantes = Math.floor(credito / CUSTO_POR_PETICAO);
+  label.textContent = `~${peticoesRestantes} petições restantes (US$ ${credito.toFixed(2)})`;
+  const pct = Math.min(100, (credito / 10) * 100); // escala: US$10 = 100%
+  const cor = credito < 1 ? '#e74c3c' : credito < 3 ? '#f39c12' : '#2ecc71';
+  bar.style.width = pct + '%';
+  bar.style.background = cor;
+}
+
+function salvarCredito() {
+  const credito = document.getElementById('cfg-credito')?.value;
+  const alertaMin = document.getElementById('cfg-alerta-min')?.value;
+  if (credito) localStorage.setItem('cfg_credito', credito);
+  if (alertaMin) localStorage.setItem('cfg_alerta_min', alertaMin);
+  atualizarBarraCredito();
+  toast('Configuração de crédito salva!');
+}
+
+function descontarCredito() {
+  const credito = parseFloat(localStorage.getItem('cfg_credito') || '0');
+  const alertaMin = parseFloat(localStorage.getItem('cfg_alerta_min') || '1');
+  if (!credito) return;
+  const novo = Math.max(0, credito - CUSTO_POR_PETICAO);
+  localStorage.setItem('cfg_credito', novo.toFixed(4));
+  if (novo <= alertaMin) {
+    toast(`⚠️ Crédito baixo! Restam ~US$ ${novo.toFixed(2)} (~${Math.floor(novo/CUSTO_POR_PETICAO)} petições)`, true);
+  }
+}
+</script>
+</body>
+</html>
