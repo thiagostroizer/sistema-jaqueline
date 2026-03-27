@@ -364,6 +364,18 @@ datalist{background:var(--az2);}
   aside{display:none;}
   .form-row{grid-template-columns:1fr;}
 }
+
+/* ── PDF UPLOAD ── */
+#pdf-drop-zone{
+  border:2px dashed var(--az4);border-radius:12px;padding:2rem 1.5rem;
+  text-align:center;cursor:pointer;transition:border-color .2s,background .2s;
+}
+#pdf-drop-zone:hover,#pdf-drop-zone.pdf-drag-over{
+  border-color:var(--dou);background:rgba(201,168,76,.06);
+}
+.pdf-drop-icon{font-size:2.5rem;margin-bottom:.5rem;}
+.pdf-drop-text{font-family:sans-serif;font-size:.95rem;color:var(--txt);margin-bottom:.3rem;}
+.pdf-drop-hint{font-family:sans-serif;font-size:.78rem;color:var(--txt2);}
 </style>
 </head>
 <body>
@@ -585,6 +597,25 @@ datalist{background:var(--az2);}
 
         <!-- FORM -->
         <div id="form-section">
+          <div class="card" id="pdf-upload-card">
+            <div class="section-title">📄 Importar PDF do Processo</div>
+            <div id="pdf-drop-zone"
+              ondragover="event.preventDefault();this.classList.add('pdf-drag-over')"
+              ondragleave="this.classList.remove('pdf-drag-over')"
+              ondrop="event.preventDefault();this.classList.remove('pdf-drag-over');handlePdfDrop(event)">
+              <div class="pdf-drop-icon">📂</div>
+              <p class="pdf-drop-text">Arraste um PDF aqui ou clique para selecionar</p>
+              <p class="pdf-drop-hint">O sistema lerá o arquivo e preencherá os campos automaticamente via IA</p>
+              <input type="file" id="pdf-file-input" accept=".pdf,application/pdf" style="display:none" onchange="handlePdfFile(this.files[0])">
+              <button class="btn btn-secondary" style="margin-top:.8rem" onclick="document.getElementById('pdf-file-input').click()">
+                Selecionar PDF
+              </button>
+            </div>
+            <div id="pdf-status" style="display:none;margin-top:.8rem;font-family:sans-serif;font-size:.85rem;color:var(--dou);display:flex;align-items:center;gap:.5rem">
+              <div class="spin" style="width:16px;height:16px;border-width:2px"></div>
+              <span id="pdf-status-text">Lendo PDF e analisando com IA...</span>
+            </div>
+          </div>
           <div class="card">
             <div class="section-title">⚡ Dados do Processo</div>
             <div class="form-row">
@@ -664,9 +695,9 @@ datalist{background:var(--az2);}
                 📋 Gerar Prompts (Modo Offline)
               </button>
             </div>
-          </div>
-        </div>
-      </div>
+          </div><!-- /card form -->
+        </div><!-- /form-section -->
+      </div><!-- /screen-novo-processo -->
 
       <!-- ═══ PETIÇÕES SALVAS ═══ -->
       <div id="screen-peticoes-salvas" class="screen">
@@ -1742,6 +1773,156 @@ function descontarCredito() {
   localStorage.setItem('cfg_credito', novo.toFixed(4));
   if (novo <= alertaMin) {
     toast(`⚠️ Crédito baixo! Restam ~US$ ${novo.toFixed(2)} (~${Math.floor(novo/CUSTO_POR_PETICAO)} petições)`, true);
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// ── UPLOAD DE PDF ─────────────────────────────────────
+// ══════════════════════════════════════════════════════
+
+function handlePdfDrop(event) {
+  const file = event.dataTransfer.files[0];
+  if (file) handlePdfFile(file);
+}
+
+function handlePdfFile(file) {
+  if (!file || file.type !== 'application/pdf') {
+    toast('Selecione um arquivo PDF válido', true);
+    return;
+  }
+  const key = localStorage.getItem('claude_api_key');
+  if (!key) {
+    toast('Configure a chave da API antes de usar esta função', true);
+    return;
+  }
+  const statusEl = document.getElementById('pdf-status');
+  const statusText = document.getElementById('pdf-status-text');
+  statusEl.style.display = 'flex';
+  statusText.textContent = 'Lendo PDF...';
+
+  const reader = new FileReader();
+  reader.onload = async function(e) {
+    const base64 = e.target.result.split(',')[1];
+    statusText.textContent = 'Enviando para a IA e analisando o processo...';
+    try {
+      await preencherFormComPdf(base64, key);
+      statusEl.style.display = 'none';
+      toast('Campos preenchidos com sucesso a partir do PDF!');
+    } catch (err) {
+      statusEl.style.display = 'none';
+      toast('Erro ao analisar PDF: ' + err.message, true);
+    }
+  };
+  reader.onerror = function() {
+    statusEl.style.display = 'none';
+    toast('Erro ao ler o arquivo PDF', true);
+  };
+  reader.readAsDataURL(file);
+}
+
+async function preencherFormComPdf(base64Pdf, apiKey) {
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-5',
+      max_tokens: 1500,
+      messages: [{
+        role: 'user',
+        content: [
+          {
+            type: 'document',
+            source: {
+              type: 'base64',
+              media_type: 'application/pdf',
+              data: base64Pdf
+            }
+          },
+          {
+            type: 'text',
+            text: `Analise este documento jurídico e extraia as seguintes informações. Responda SOMENTE com um JSON válido, sem texto adicional, sem markdown, sem explicações. Use exatamente estas chaves:
+
+{
+  "tipo_peca": "tipo da peça jurídica (ex: Cumprimento de Sentença, Execução de Título Extrajudicial, Impugnação à Impugnação, Manifestação Simples, Pedido de Desbloqueio SISBAJUD, Embargos à Execução, Recurso de Apelação, Agravo de Instrumento — escolha o mais adequado ou descreva brevemente)",
+  "nome_cliente": "nome completo da parte requerente/autora/exequente (o cliente do advogado)",
+  "numero_processo": "número do processo no formato CNJ se disponível",
+  "vara_juiz": "nome da vara e/ou juiz(a) responsável",
+  "tese_central": "principal tese jurídica ou argumento do documento",
+  "fatos_relevantes": "resumo dos fatos mais importantes descritos no documento, incluindo valores, datas e histórico relevante",
+  "objetivo_estrategico": "objetivo principal da peça (ex: Maximizar honorários advocatícios, Desbloqueio de valores via SISBAJUD, Forçar pagamento com multa do art. 523 CPC, Suspender execução, Outro)",
+  "risco_principal": "principal risco ou ponto controverso identificado no documento"
+}
+
+Se alguma informação não estiver disponível no documento, use uma string vazia "".`
+          }
+        ]
+      }]
+    })
+  });
+
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    throw new Error(err.error?.message || `HTTP ${resp.status}`);
+  }
+
+  const data = await resp.json();
+  const texto = data.content[0].text.trim();
+
+  let json;
+  try {
+    // Remove possíveis marcadores de código caso a IA retorne mesmo assim
+    const limpo = texto.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```\s*$/i, '').trim();
+    json = JSON.parse(limpo);
+  } catch (e) {
+    throw new Error('A IA retornou um formato inesperado. Tente novamente.');
+  }
+
+  // Preencher campos do formulário
+  if (json.tipo_peca) {
+    const sel = document.getElementById('f-tipo');
+    // Tentar encontrar opção correspondente
+    let matched = false;
+    for (const opt of sel.options) {
+      if (opt.value && json.tipo_peca.toLowerCase().includes(opt.value.toLowerCase())) {
+        sel.value = opt.value;
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) {
+      // Adicionar como opção customizada temporária
+      const opt = document.createElement('option');
+      opt.value = json.tipo_peca;
+      opt.textContent = json.tipo_peca;
+      sel.appendChild(opt);
+      sel.value = json.tipo_peca;
+    }
+  }
+  if (json.nome_cliente) {
+    document.getElementById('f-cliente').value = json.nome_cliente;
+    onClienteInput(json.nome_cliente);
+  }
+  if (json.numero_processo) document.getElementById('f-processo').value = json.numero_processo;
+  if (json.vara_juiz)       document.getElementById('f-vara').value = json.vara_juiz;
+  if (json.tese_central)    document.getElementById('f-tese').value = json.tese_central;
+  if (json.fatos_relevantes) document.getElementById('f-fatos').value = json.fatos_relevantes;
+  if (json.risco_principal) document.getElementById('f-risco').value = json.risco_principal;
+  if (json.objetivo_estrategico) {
+    const sel = document.getElementById('f-objetivo');
+    let matched = false;
+    for (const opt of sel.options) {
+      if (opt.value && json.objetivo_estrategico.toLowerCase().includes(opt.value.toLowerCase())) {
+        sel.value = opt.value;
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) sel.value = 'Outro';
   }
 }
 </script>
